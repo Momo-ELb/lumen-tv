@@ -25,7 +25,7 @@ env:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
         with:
@@ -50,6 +50,10 @@ jobs:
 
       - name: Lint, tests et couverture
         run: ./gradlew --no-daemon lintDebug testDebugUnitTest createDebugUnitTestCoverageReport || (python3 scripts/print_test_failures.py app/build/test-results && exit 1)
+
+      - name: Tests bloqués (pile des threads)
+        if: always()
+        run: if [ -f app/build/hang-dump.txt ]; then cut -c1-220 app/build/hang-dump.txt | head -400; fi
 
       - name: Détail des erreurs de lint
         if: failure()
