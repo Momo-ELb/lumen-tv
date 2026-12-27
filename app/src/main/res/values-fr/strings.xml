@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sources">Sources</string>
+    <string name="apps">Apps</string>
+    <string name="all_apps">Toutes les apps</string>
+    <string name="assign_input">Assigner une entrée</string>
+    <string name="decoration">Décoration</string>
+    <string name="quick_settings">Réglages rapides</string>
+    <string name="remap_service_label">Lumen TV – touches</string>
+    <string name="remap_service_description">Permet à Lumen TV de remapper les touches de la télécommande (bouton Home, touches de couleur, Input…). Seules les touches sont lues ; rien n\'est envoyé hors de la TV.</string>
+</resources>

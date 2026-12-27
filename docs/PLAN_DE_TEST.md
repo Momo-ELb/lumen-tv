@@ -1,0 +1,274 @@
+# Plan de test — Lumen TV v0.3.2
+
+Plan destiné à **Claude Code dans Android Studio** (terminal du projet), avec Mohamed pour les gestes qui demandent
+la vraie télécommande. Objectif : passer de « jamais compilé » à « APK validé sur la Sony AG9 ».
+
+## 0. Règles pour Claude Code
+
+1. Suivre les phases **dans l'ordre** (A → B → C). Ne pas passer à la phase suivante tant que la précédente a des
+   échecs bloquants.
+2. Consigner chaque résultat dans `docs/RESULTATS_TESTS.md` (créer le fichier à partir de la grille du §6) :
+   ✅ réussi · ❌ échec (+ symptôme, logcat utile) · ⏭️ non testable ici (+ raison).
+3. Pour chaque échec : reproduire, corriger, recompiler, retester. Si la cause est une logique pure (sérialisation,
+   règles), ajouter un test unitaire dans `app/src/test/…` qui l'aurait détectée.
+4. Rester dans le périmètre : corriger, ne pas ajouter de fonctions. Les idées vont dans la feuille de route
+   de `CLAUDE.md`.
+5. Un commit par correction ou petit lot (message en français), sur la branche `lumen-tv`.
+6. À la fin : augmenter `versionCode`/`versionName` (0.3.3), mettre à jour la feuille de route, push.
+   Le workflow publie l'APK en release `tv-v0.3.3-buildN` (si la facturation GitHub Actions est réglée).
+7. Ce qu'il faut demander à Mohamed : tout ce qui touche la vraie TV (HDMI, consoles, télécommande physique,
+   téléphone réel), et l'autorisation avant toute commande `adb` qui modifie la TV (désactiver une app, changer un
+   réglage système).
+
+Filtre logcat utile pendant tous les tests :
+
+```bash
+adb logcat -s AndroidRuntime:E InputsRepository:* PhotoUploadServer:* LumenUpload:* AccessibilityManager:*
+adb logcat -b crash          # doit rester vide
+```
+
+---
+
+## 1. Préparation
+
+| Élément | Attendu |
+|---|---|
+| Android Studio | Ladybug (2024.2) ou plus récent, JDK 17 (embarqué) |
+| SDK | Android 35 (compile), Build-Tools 35, Platform-Tools (adb) |
+| Émulateur TV « proche AG9 » | AVD *Television 1080p*, image **Android TV API 28** (x86, PC Intel/AMD). Sur Mac Apple Silicon : image **Android TV API 30 ou 31 arm64** |
+| Émulateur TV récent | AVD *Television 1080p*, **Google TV API 34** (vérifie targetSdk 34, permissions récentes) |
+| Vraie TV | Sony AG9 : Paramètres → Préférences de l'appareil → À propos → 7× sur « Build » → Options pour les développeurs → Débogage USB / réseau |
+
+```bash
+adb devices                                   # émulateur visible
+adb connect <ip-de-la-tv>:5555                # vraie TV (accepter la clé sur l'écran de la TV)
+```
+
+---
+
+## 2. Phase A — Compilation et tests automatiques
+
+| ID | Commande | Attendu |
+|---|---|---|
+| A1 | `./gradlew :app:assembleDebug` | BUILD SUCCESSFUL. Le projet n'a **jamais** été compilé : corriger toutes les erreurs (voir §5, risques connus) |
+| A2 | `./gradlew :app:testDebugUnitTest` | Tous les tests passent : `ModelsTest`, `KeyNamesTest`, `PhotoUploadServerTest` |
+| A3 | `./gradlew :app:lintDebug` | Aucune erreur (les warnings sont notés, pas forcément corrigés) |
+| A4 | `$ANDROID_HOME/build-tools/35.0.0/apksigner verify --print-certs app/build/outputs/apk/debug/app-debug.apk` | Signataire « CN=Lumen TV », SHA-1 `C5:59:59:01:2E:6C:92:72:54:F7:0F:43:B0:B4:8C:BB:BE:DA:CC:A9` |
+| A5 | `aapt2 dump badging app/build/outputs/apk/debug/app-debug.apk \| grep -E "package\|leanback\|sdkVersion"` | `be.lumen.tv`, versionName 0.3.2, `android.software.leanback` requis, minSdk 26 |
+| A6 | Vérifier les 10 URL de `app/src/main/assets/wallpapers.json` (`curl -sI <url> \| head -1`) | `HTTP/2 200` partout. Sinon remplacer l'ID Pexels par une photo équivalente (nature/animal, paysage 16:9) |
+
+---
+
+## 3. Phase B — Émulateur Android TV
+
+L'émulateur n'a pas d'entrées HDMI : Lumen TV affiche **4 ports fictifs (mode démo)**. C'est voulu.
+
+```bash
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb shell am start -n be.lumen.tv/.MainActivity
+adb exec-out screencap -p > /tmp/ecran.png    # capture pour vérifier l'affichage
+```
+
+Touches : `adb shell input keyevent KEYCODE_DPAD_RIGHT` (UP/DOWN/LEFT/RIGHT/CENTER/BACK),
+appui long : `adb shell input keyevent --longpress KEYCODE_DPAD_CENTER`.
+Pour le remappeur (B13), utiliser les **événements matériels** de l'émulateur, qui passent par le même chemin
+qu'une vraie télécommande : `adb emu event send EV_KEY:KEY_HOMEPAGE:1 EV_KEY:KEY_HOMEPAGE:0`
+(liste des noms : `adb emu event codes EV_KEY`).
+
+### B1 — Accueil
+| ID | Étapes | Attendu |
+|---|---|---|
+| B1.1 | Lancer l'app | Horloge HH:mm, date en français, 4 tuiles HDMI 1–4 (« Non assignée », gris), tuile « Assigner une entrée », rangée Apps, barre d'aide. Focus sur HDMI 1 (bord blanc + zoom) |
+| B1.2 | Naviguer avec les flèches dans les deux rangées | Le focus se déplace sans sauter, zoom et halo visibles, jamais perdu (pas d'écran sans focus) |
+| B1.3 | OK sur une tuile HDMI, puis touches `KEYCODE_1` à `KEYCODE_4` | Toast « Mode démo : aucune entrée HDMI réelle détectée », pas de crash |
+| B1.4 | Attendre ~10 s (réseau actif) | La date est suivie de « · X °C à Bruxelles · … » (Open-Meteo) |
+| B1.5 | Retour sur l'accueil | Ne fait rien (c'est un launcher) |
+
+### B2 — Assigner une entrée
+| ID | Étapes | Attendu |
+|---|---|---|
+| B2.1 | Appui long sur HDMI 3 | Écran « Assigner une entrée », HDMI 3 sélectionné |
+| B2.2 | Choisir SW2, nom « Switch 2 du salon », Enregistrer | Retour accueil : tuile HDMI 3 rouge (#E60012), « SW2 », nom affiché |
+| B2.3 | `adb shell am force-stop be.lumen.tv` puis relancer | L'assignation est conservée (DataStore) |
+| B2.4 | Assigner PS5 à HDMI 1, XSX à HDMI 2 ; puis « Retirer » sur HDMI 2 | Couleurs correctes ; HDMI 2 redevient « Non assignée » |
+| B2.5 | Champ « Nom affiché » | Le clavier de la TV s'ouvre, la saisie fonctionne, Retour ferme le clavier puis l'écran |
+| B2.6 | HDMI 3 → « Mon image… » → onglet « Depuis mon téléphone » ; `adb logcat -s LumenUpload` pour le jeton, `adb forward tcp:8765 tcp:8765`, puis `curl -X POST --data-binary @console-16-9.jpg "http://localhost:8765/upload?t=JETON"` | Le sélecteur se ferme, l'aperçu montre l'image plein cadre avec le badge « HDMI 3 · état » ; Enregistrer → même rendu sur l'accueil, miniature dans la liste des entrées |
+| B2.7 | « Mon image… » → « Sur la TV / USB » (image poussée comme en B5) | L'image est copiée et appliquée ; elle reste affichée même si l'original est supprimé de la TV |
+| B2.8 | « Initiales » puis Enregistrer ; attendre 10 min puis assigner une autre entrée | Retour aux initiales + couleur ; l'ancienne image est supprimée de `files/tile_images` (`adb shell run-as be.lumen.tv ls files/tile_images`) |
+| B2.9 | Image non 16:9 (carrée, portrait) | Recadrée au centre, sans déformation ; badge lisible |
+
+### B3 — Apps
+| ID | Étapes | Attendu |
+|---|---|---|
+| B3.1 | Rangée Apps | Apps installées (bannières TV si dispo, sinon icône + nom) ; tuile « Toutes les apps » |
+| B3.2 | OK sur une app | L'app s'ouvre ; Home système / retour → Lumen TV revient sans crash |
+| B3.3 | Appui long sur une app → menu | Ouvrir / Ajouter aux favoris / Infos / Fermer ; le focus reste dans le menu |
+| B3.4 | Ajouter 3 favoris, puis « Déplacer vers la gauche/droite » | La rangée de l'accueil n'affiche que les favoris, dans l'ordre choisi |
+| B3.5 | Réglages rapides → « Afficher aussi les apps non TV » ON/OFF | Les apps sans bannière TV apparaissent / disparaissent |
+| B3.6 | Réglages rapides → « Bannières des apps » OFF | Tuiles sobres icône + nom |
+
+### B4 — Décoration : catalogue et options
+| ID | Étapes | Attendu |
+|---|---|---|
+| B4.1 | Décoration → Sélection | 10 vignettes chargées, la sélection porte un bord blanc et « · choisie » |
+| B4.2 | Choisir 3 fonds différents, revenir à l'accueil | Le fond change, assombri ; tuiles lisibles |
+| B4.3 | Assombrir − / + | Valeur 0–90 % par pas de 5, aperçu et accueil suivent |
+| B4.4 | Flou léger ON (API 31+ : flou visible ; API 28 : sans effet, mention « à partir d'Android 12 ») | Pas de crash |
+| B4.5 | Rotation « À chaque allumage », force-stop, relancer (×2) | Le fond passe au suivant du catalogue à chaque lancement |
+| B4.6 | Onglet « Aucun fond » | Fond noir pur |
+| B4.7 | Hors réseau (`adb shell svc wifi disable; adb shell svc data disable`) puis relancer | Vignettes vides ou en cache, météo absente, **aucun crash**. Réactiver ensuite |
+
+### B5 — Décoration : images de la TV
+```bash
+adb push test-paysage.jpg /sdcard/Pictures/
+# API 28 :
+adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/test-paysage.jpg
+# API 30+ :
+adb shell content call --method scan_volume --uri content://media --arg external_primary
+```
+| ID | Étapes | Attendu |
+|---|---|---|
+| B5.1 | Onglet « Sur la TV / USB » | Demande d'autorisation ; refuser → message + bouton ; accepter → grille d'images |
+| B5.2 | Choisir l'image | Devient le fond, conservée après force-stop |
+
+### B6 — Décoration : depuis le téléphone
+```bash
+adb logcat -s LumenUpload          # affiche « Serveur d'envoi prêt : http://10.0.2.15:8765/?t=JETON »
+adb forward tcp:8765 tcp:8765      # l'ordinateur joue le rôle du téléphone
+```
+| ID | Étapes | Attendu |
+|---|---|---|
+| B6.1 | Ouvrir l'onglet « Depuis mon téléphone » | QR code + 3 étapes + URL ; log `LumenUpload` avec le jeton |
+| B6.2 | Navigateur de l'ordinateur : `http://localhost:8765/?t=JETON` | Page sombre « Envoyer des photos à la TV » |
+| B6.3 | Choisir 3 photos (dont une grande > 4000 px) | Progression par photo, « Envoyée » ; sur la TV « 3 photos reçues », grille mise à jour, la 1re devient le fond |
+| B6.4 | `curl -s -o /dev/null -w "%{http_code}" -X POST --data-binary @photo.jpg "http://localhost:8765/upload?t=JETON"` | `200` |
+| B6.5 | Même commande avec `t=mauvais` | `403` |
+| B6.6 | Envoyer un fichier texte | `400`, rien n'apparaît sur la TV |
+| B6.7 | Appui long sur une photo reçue | Supprimée ; si c'était le fond actif → retour au fond par défaut |
+| B6.8 | Quitter l'onglet (ou Home système), relancer le `curl` | Connexion refusée : le serveur est arrêté |
+| B6.9 | Revenir sur l'onglet | Nouveau jeton (l'ancien renvoie 403) |
+
+### B7 — Code parental (mode enfants)
+Chiffres : `adb shell input keyevent KEYCODE_1 KEYCODE_2 KEYCODE_3 KEYCODE_4`
+| ID | Étapes | Attendu |
+|---|---|---|
+| B7.1 | Réglages rapides → Mode enfants ON | « Choisis un code à 4 chiffres » ; taper 1234 puis 1235 → « Les deux codes ne correspondent pas » ; 1234 + 1234 → mode actif |
+| B7.2 | Accueil | Seuls les favoris ; entrées « masquées en mode enfants » invisibles ; pas de tuile « Assigner », pas de « Toutes les apps » ; aide « Mode enfants » |
+| B7.3 | Ouvrir Réglages / Décoration | Code demandé ; 0000 → « Code incorrect » ; 1234 → accès |
+| B7.4 | Pavé à l'écran (flèches + OK), touche ← et ✕ | Fonctionnent ; le focus ne sort pas de la fenêtre ; Retour ferme |
+| B7.5 | Mode enfants OFF | Code demandé, puis tout réapparaît |
+| B7.6 | Modifier puis supprimer le code | Ancien code demandé ; après suppression, plus de code demandé |
+
+### B8 — Réglages rapides et météo
+| ID | Étapes | Attendu |
+|---|---|---|
+| B8.1 | Chaque raccourci (Wi-Fi, Bluetooth, Son, Affichage, Écran de veille, Tous les paramètres) | Ouvre l'écran système (ou ne fait rien sans crash s'il n'existe pas sur l'image) |
+| B8.2 | Ville météo « Liège » → Appliquer | « X °C à Liège » sous peu, puis sur l'accueil |
+| B8.3 | Ville « Zzzzqqq » | « Météo indisponible… », accueil sans météo, pas de crash |
+
+### B9 — Protection OLED et écran de veille
+| ID | Étapes | Attendu |
+|---|---|---|
+| B9.1 | Ne rien toucher 2 min 10 s sur l'accueil | Voile sombre ; contenu décalé de quelques px chaque minute |
+| B9.2 | Une touche | Voile retiré immédiatement |
+| B9.3 | Protection OLED OFF | Plus de voile après 2 min |
+| B9.4 | `adb shell settings put secure screensaver_components be.lumen.tv/.dream.LumenDreamService` puis `adb shell am start -n com.android.systemui/.Somnambulator` (ou attendre le délai système) | Fond choisi très sombre + horloge en bas à gauche ; bouge légèrement chaque minute ; une touche sort |
+
+### B10 — Navigation générale
+| ID | Étapes | Attendu |
+|---|---|---|
+| B10.1 | Retour depuis chaque écran | Retour à l'accueil ; un menu/pavé ouvert se ferme d'abord |
+| B10.2 | Lumen TV comme launcher : `adb shell cmd package set-home-activity be.lumen.tv/.MainActivity` (émulateur uniquement), puis Home | Lumen TV s'ouvre à l'accueil, même depuis un sous-écran (onNewIntent) |
+| B10.3 | Rotation / changement de configuration (`adb shell wm size 1280x720`, puis `wm size reset`) | Pas de crash, l'état est gardé |
+
+### B11 — Remappeur de touches
+⚠️ Un `am force-stop be.lumen.tv` **désactive** le service d'accessibilité (comportement d'Android, pas un bug) :
+après tout force-stop, réactiver le service avec les deux commandes ci-dessous.
+
+Activer le service :
+```bash
+adb shell settings put secure enabled_accessibility_services be.lumen.tv/.remap.KeyRemapService
+adb shell settings put secure accessibility_enabled 1
+```
+| ID | Étapes | Attendu |
+|---|---|---|
+| B11.1 | Réglages rapides → Touches de la télécommande | « Remappage actif » (pas la carte « service désactivé ») |
+| B11.2 | Service désactivé (`settings delete secure enabled_accessibility_services`) puis rouvrir l'écran | Carte « Service d'accessibilité désactivé » + bouton ; « Ajouter une touche » → toast explicatif. Réactiver ensuite |
+| B11.3 | « Bouton Home → Lumen TV » → Appliquer ; ouvrir une autre app ; `adb emu event send EV_KEY:KEY_HOMEPAGE:1 EV_KEY:KEY_HOMEPAGE:0` | Lumen TV s'ouvre sur l'accueil (et non le launcher système) |
+| B11.4 | « Ajouter une touche » → fenêtre d'apprentissage → `adb emu event send EV_KEY:KEY_RED:1 EV_KEY:KEY_RED:0` | « Bouton rouge » ajouté et sélectionné, toast « choisis maintenant son action » |
+| B11.5 | Pendant l'apprentissage, flèche / OK | Message « Les flèches et OK servent à naviguer… », l'apprentissage continue ; Retour annule ; 15 s sans touche → fermeture |
+| B11.6 | Bouton rouge : court = HDMI 1, long = Réglages rapides. Appui court (envoi down/up), puis appui long (`…KEY_RED:1`, attendre 1 s, `…KEY_RED:0`) | Court : bascule HDMI 1 (toast démo) ; long : Réglages rapides, sans exécuter l'action courte |
+| B11.7 | Court = « Ouvrir une app… » → choisir une app | L'app s'ouvre avec la touche ; libellé « Court : Ouvrir … » dans la liste |
+| B11.8 | Home : court = comportement normal, long = Décoration. Appui court sur Home | Launcher système (pas de boucle : un seul passage dans logcat, pas de gel) |
+| B11.9 | Choix « Ne rien faire » | Absent pour Home, présent pour les autres touches ; la touche n'a plus d'effet |
+| B11.10 | « Remappage actif » OFF | Toutes les touches retrouvent leur comportement normal ; ON → remappage revenu |
+| B11.11 | Mode enfants ON + touche « Ouvrir une app » hors favoris / « Paramètres Android TV » | Toast « Bloqué en mode enfants » |
+| B11.12 | « Supprimer la touche » | La touche retrouve son comportement d'origine |
+| B11.13 | Fermer Lumen TV normalement (Home système, autre app), attendre 1 min, presser une touche remappée | Le service tourne toujours et exécute l'action ; pas de crash (logcat) |
+| B11.14 | Mettre à jour l'APK (`adb install -r` d'une nouvelle build) | Le service reste activé après la mise à jour, les touches remappées fonctionnent |
+
+---
+
+## 4. Phase C — Sony AG9 (avec Mohamed)
+
+```bash
+adb connect <ip-tv>:5555
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb shell dumpsys tv_input | grep -iE "TvInputInfo|hdmi|parent"   # référence des entrées vues par la TV
+```
+
+| ID | Étapes | Attendu |
+|---|---|---|
+| C1 | Accueil | Vrais ports HDMI (numéros corrects), consoles allumées reconnues par HDMI-CEC (nom), états allumée/veille/débranchée cohérents avec `dumpsys tv_input` |
+| C2 | Assigner chaque console (avec ou sans image perso), OK sur sa tuile | La TV bascule sur la bonne entrée ; la console en veille se réveille (si CEC activé sur la console) |
+| C3 | Touches 1–4 de la vraie télécommande | Bascule HDMI 1–4 |
+| C4 | Service d'accessibilité via Paramètres → Préférences de l'appareil → Accessibilité | « Lumen TV – touches » présent et activable |
+| C5 | Preset Home → Lumen TV, bouton Home physique depuis Netflix/YouTube | Lumen TV s'ouvre |
+| C6 | Apprentissage de : rouge, vert, jaune, bleu, Input, Guide, Netflix, Google Play, Assistant/micro, Action Menu | Noter pour chaque touche : capturée ou non, keyCode/scanCode, libellé affiché. Les touches non capturées sont une limite Sony (à documenter dans `CLAUDE.md`) |
+| C7 | Envoi depuis le vrai téléphone (Android, photo Google Photos uniquement dans le cloud ; iPhone, photo HEIC) sur le même Wi-Fi | Photos reçues et affichées ; noter le temps d'envoi |
+| C8 | Mode Jeu (toggle d'assignation) | Sans effet (connu) — vérifier qu'il ne casse rien |
+| C9 | Protection OLED + écran de veille Lumen TV sur la dalle OLED | Voile et pixel shift visibles, aucune zone fixe lumineuse prolongée |
+| C10 | Fluidité | Focus fluide, pas de saccade au chargement des fonds ; `adb shell dumpsys meminfo be.lumen.tv` < 200 Mo |
+| C11 | Mise à jour : réinstaller un APK plus récent (`adb install -r`) | S'installe par-dessus sans désinstaller, réglages conservés (même clé) |
+| C12 | Redémarrage de la TV | Le service d'accessibilité reste actif, Home → Lumen TV fonctionne après le démarrage |
+
+---
+
+## 5. Risques connus à vérifier en priorité (phase A)
+
+- **Compose for TV 1.0.0** : signatures de `Surface(onClick, onLongClick, …)`, `ClickableSurfaceDefaults.shape/colors/scale/border/glow`,
+  `Border(border, inset, shape)`, `Glow(elevationColor, elevation)` dans `ui/components/Components.kt`.
+- `LifecycleResumeEffect` (`androidx.lifecycle:lifecycle-runtime-compose:2.8.7`) dans `DecorationScreen`.
+- `focusProperties { exit = … }` (API expérimentale, `@OptIn(ExperimentalComposeUiApi::class)` déjà posé).
+- NanoHTTPD 2.3.1 : `Response.Status`, `newFixedLengthResponse`, `session.parameters`.
+- `ComponentActivity.onNewIntent(intent: Intent)` (signature non nullable avec activity 1.9).
+- `AccessibilityService.onKeyEvent` : appelé sur le thread principal ; vérifier qu'aucune action longue n'y bloque.
+- Les URL Pexels de `wallpapers.json` n'ont jamais été vérifiées (A6).
+
+---
+
+## 6. Grille de résultats (à copier dans `docs/RESULTATS_TESTS.md`)
+
+| ID | Émulateur API 28/30 | Émulateur API 34 | AG9 | Remarque / correctif (commit) |
+|---|---|---|---|---|
+| A1 | | | — | |
+| A2 | | | — | |
+| A3 | | | — | |
+| A4 | | | — | |
+| A5 | | | — | |
+| A6 | | | — | |
+| B1.1 … B1.5 | | | | |
+| B2.1 … B2.9 | | | | |
+| B3.1 … B3.6 | | | | |
+| B4.1 … B4.7 | | | | |
+| B5.1 … B5.2 | | | | |
+| B6.1 … B6.9 | | | | |
+| B7.1 … B7.6 | | | | |
+| B8.1 … B8.3 | | | | |
+| B9.1 … B9.4 | | | | |
+| B10.1 … B10.3 | | | | |
+| B11.1 … B11.14 | | | | |
+| C1 … C12 | — | — | | |
+
+Conclusion attendue en fin de fichier : liste des bugs corrigés, limites constatées (touches Sony non capturables…),
+version publiée.

@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumen TV · Envoyer des photos</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #000; color: #fff; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 560px; margin: 0 auto; padding: 32px 20px 48px; }
+  .brand { font-size: 13px; font-weight: 600; letter-spacing: .18em; text-transform: uppercase; color: #a1a1aa; }
+  h1 { font-size: 28px; line-height: 1.2; margin: 10px 0 8px; }
+  p { color: #a1a1aa; margin: 0 0 24px; line-height: 1.5; }
+  .pick { display: block; width: 100%; box-sizing: border-box; padding: 18px; border-radius: 999px; border: 0;
+          background: #fff; color: #000; font: inherit; font-size: 18px; font-weight: 600; cursor: pointer; }
+  .pick:disabled { opacity: .6; }
+  #files { display: none; }
+  .status { margin-top: 18px; min-height: 22px; font-size: 15px; color: #d4d4d8; }
+  .list { margin-top: 18px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .item { position: relative; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; background: #18181b; }
+  .item img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .bar { position: absolute; left: 0; bottom: 0; height: 4px; width: 0; background: #4ade80; transition: width .2s; }
+  .state { position: absolute; right: 6px; top: 6px; font-size: 12px; font-weight: 600; padding: 2px 7px;
+           border-radius: 6px; background: rgba(0, 0, 0, .65); }
+  .err { color: #fbbf24; }
+</style>
+</head>
+<body>
+<main>
+  <div class="brand">Lumen TV</div>
+  <h1>Envoyer des photos à la TV</h1>
+  <p>Choisis des photos dans ta galerie, Google Photos compris. Elles apparaissent tout de suite sur la TV.</p>
+  <button class="pick" id="pick" type="button">Choisir des photos</button>
+  <input id="files" type="file" accept="image/*" multiple>
+  <div class="status" id="status" role="status" aria-live="polite"></div>
+  <div class="list" id="list"></div>
+</main>
+<script>
+  const token = new URLSearchParams(location.search).get('t') || '';
+  const input = document.getElementById('files');
+  const list = document.getElementById('list');
+  const status = document.getElementById('status');
+  let queue = Promise.resolve();
+  let pending = 0, sent = 0, failed = 0;
+
+  document.getElementById('pick').addEventListener('click', () => input.click());
+
+  input.addEventListener('change', () => {
+    const files = Array.from(input.files || []);
+    input.value = '';
+    files.forEach((file) => {
+      const item = addItem(file);
+      pending++;
+      queue = queue.then(() => send(file, item)).then(() => { pending--; updateStatus(); });
+    });
+    updateStatus();
+  });
+
+  function addItem(file) {
+    const el = document.createElement('div');
+    el.className = 'item';
+    const img = document.createElement('img');
+    img.alt = '';
+    const url = URL.createObjectURL(file);
+    img.onload = img.onerror = () => URL.revokeObjectURL(url);
+    img.src = url;
+    const bar = document.createElement('div');
+    bar.className = 'bar';
+    const st = document.createElement('div');
+    st.className = 'state';
+    st.textContent = 'En attente';
+    el.append(img, bar, st);
+    list.prepend(el);
+    return { bar, st };
+  }
+
+  // Réduit la photo pour qu'elle couvre juste un écran 1920×1080 (envoi rapide, peu de place sur la TV).
+  async function shrink(file) {
+    try {
+      const url = URL.createObjectURL(file);
+      const img = await new Promise((resolve, reject) => {
+        const i = new Image();
+        i.onload = () => resolve(i);
+        i.onerror = reject;
+        i.src = url;
+      });
+      URL.revokeObjectURL(url);
+      const w = img.naturalWidth, h = img.naturalHeight;
+      const scale = Math.min(1, Math.max(1920 / w, 1080 / h));
+      if (scale === 1 && file.type === 'image/jpeg') return file;
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(w * scale);
+      canvas.height = Math.round(h * scale);
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.9));
+      return blob || file;
+    } catch (e) {
+      return file; // format que le navigateur ne sait pas lire (HEIC…) : la TV s'en charge
+    }
+  }
+
+  function send(file, item) {
+    item.st.textContent = 'Préparation…';
+    return shrink(file).then((blob) => new Promise((resolve) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', '/upload?t=' + encodeURIComponent(token));
+      xhr.upload.onprogress = (e) => {
+        if (e.lengthComputable) item.bar.style.width = (e.loaded / e.total * 100) + '%';
+      };
+      xhr.onload = () => {
+        if (xhr.status === 200) {
+          sent++;
+          item.bar.style.width = '100%';
+          item.st.textContent = 'Envoyée';
+        } else {
+          failed++;
+          item.st.textContent = xhr.status === 403 ? 'Lien expiré' : 'Refusée';
+          item.st.classList.add('err');
+        }
+        resolve();
+      };
+      xhr.onerror = () => {
+        failed++;
+        item.st.textContent = 'Échec';
+        item.st.classList.add('err');
+        resolve();
+      };
+      item.st.textContent = 'Envoi…';
+      xhr.send(blob);
+    }));
+  }
+
+  function updateStatus() {
+    status.classList.toggle('err', failed > 0 && pending === 0);
+    if (pending > 0) {
+      status.textContent = 'Envoi en cours (' + pending + ' restante' + (pending > 1 ? 's' : '') + ')… garde cette page ouverte.';
+    } else if (sent + failed > 0) {
+      status.textContent = sent + ' photo' + (sent > 1 ? 's envoyées' : ' envoyée') +
+        (failed ? ' · ' + failed + ' échec' + (failed > 1 ? 's' : '') + ' (TV fermée ou autre Wi-Fi ?)' : '') +
+        '. Tu peux en ajouter d’autres.';
+    }
+  }
+</script>
+</body>
+</html>

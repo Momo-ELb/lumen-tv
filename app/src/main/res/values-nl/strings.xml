@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sources">Bronnen</string>
+    <string name="apps">Apps</string>
+    <string name="all_apps">Alle apps</string>
+    <string name="assign_input">Ingang toewijzen</string>
+    <string name="decoration">Decoratie</string>
+    <string name="quick_settings">Snelle instellingen</string>
+    <string name="remap_service_label">Lumen TV – toetsen</string>
+    <string name="remap_service_description">Laat Lumen TV de toetsen van de afstandsbediening herprogrammeren (Home-knop, kleurtoetsen, Input…). Alleen toetsaanslagen worden gelezen; er verlaat niets de tv.</string>
+</resources>

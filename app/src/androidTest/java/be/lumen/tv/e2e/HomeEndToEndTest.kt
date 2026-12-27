@@ -1,0 +1,45 @@
+package be.lumen.tv.e2e
+
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import be.lumen.tv.MainActivity
+import be.lumen.tv.ui.TestTags
+import dagger.hilt.android.testing.HiltAndroidRule
+import dagger.hilt.android.testing.HiltAndroidTest
+import org.junit.Rule
+import org.junit.Test
+
+/**
+ * Tests end-to-end sur un émulateur Android TV : l'app réelle (Hilt, DataStore, PackageManager)
+ * est lancée et pilotée comme avec la télécommande.
+ */
+@HiltAndroidTest
+class HomeEndToEndTest {
+
+    @get:Rule(order = 0)
+    val hilt = HiltAndroidRule(this)
+
+    @get:Rule(order = 1)
+    val compose = createAndroidComposeRule<MainActivity>()
+
+    @Test
+    fun accueil_affiche_les_sources_et_le_dock() {
+        compose.onNodeWithTag(TestTags.HOME).assertExists()
+        compose.onNodeWithTag(TestTags.DOCK).assertExists()
+    }
+
+    @Test
+    fun reglages_rapides_s_ouvrent_depuis_l_accueil_et_retour_revient() {
+        compose.onNodeWithTag(TestTags.OPEN_SETTINGS).performClick()
+        compose.onNodeWithTag(TestTags.SETTINGS).assertExists()
+        compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        compose.onNodeWithTag(TestTags.HOME).assertExists()
+    }
+
+    @Test
+    fun modifier_l_accueil_s_ouvre_depuis_l_accueil() {
+        compose.onNodeWithTag(TestTags.OPEN_EDIT_HOME).performClick()
+        compose.onNodeWithTag(TestTags.EDIT_HOME).assertExists()
+    }
+}

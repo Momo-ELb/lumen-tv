@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Default language: English. Translations: values-fr (French), values-nl (Dutch).
+     Planned next: ru, es, it, tr, ar (Arabic is right-to-left: layouts use start/end). -->
+<resources>
+    <string name="app_name" translatable="false">Lumen TV</string>
+    <string name="sources">Sources</string>
+    <string name="apps">Apps</string>
+    <string name="all_apps">All apps</string>
+    <string name="assign_input">Assign an input</string>
+    <string name="decoration">Decoration</string>
+    <string name="quick_settings">Quick settings</string>
+    <string name="remap_service_label">Lumen TV – keys</string>
+    <string name="remap_service_description">Lets Lumen TV remap the remote control keys (Home button, colour keys, Input…). Only key presses are read; nothing leaves the TV.</string>
+</resources>

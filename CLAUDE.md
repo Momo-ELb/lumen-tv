@@ -1,0 +1,254 @@
+# Lumen TV — launcher Android TV épuré (Sony Bravia AG9)
+
+Launcher Android TV personnel : tuiles par entrée HDMI aux couleurs de la marque (PS5, XSX, SW2…),
+rangée d'apps, fond d'écran (10 photos libres de droits, photos envoyées depuis le téléphone, images de la TV),
+protection OLED, remappeur de touches.
+Design de référence : canvas Claude Design « Launcher Google TV – propositions d'écrans » (accueil A retenu).
+
+## Standards (obligatoires, détail et état dans `docs/STANDARDS.md`)
+
+Kotlin · AGP 9.5.x · Compose dernière version · MVVM + Hilt · milestones avec maquettes Claude Design · tests
+unitaires, d'intégration, de spécification et end-to-end · SonarQube à chaque push · CI GitHub Actions · langues
+FR / NL / EN (puis RU, ES, IT, TR, AR en RTL) · Crashlytics · TalkBack · vérifier les nouveautés Android avant
+chaque version.
+
+## Stack
+
+- AGP 9.5.3 (built-in Kotlin), Gradle 9.6.0, Kotlin 2.4.21, KSP 2.3.13, versions dans `gradle/libs.versions.toml`
+- Jetpack Compose (BOM 2026.12.00) + **Compose for TV** (`androidx.tv:tv-material:1.1.0`), minSdk 26,
+  targetSdk 36, compileSdk 37
+- **MVVM + Hilt 2.60.1** : `@HiltAndroidApp LumenTvApplication`, dépôts `@Singleton` dans `data/`,
+  `@HiltViewModel MainViewModel`, `@AndroidEntryPoint` sur l'activity, le remappeur et l'écran de veille
+- Package `be.lumen.tv`, une seule activity, navigation par `Screen` (sealed class) dans `MainViewModel`
+- DataStore Preferences pour les réglages, Coil pour les images, org.json (pas de kotlinx-serialization)
+- Textes dans `res/values*/strings.xml` : anglais par défaut, `values-fr`, `values-nl` ; jamais de texte en dur
+  dans le code (le test `TranslationsSpecTest` vérifie que chaque texte est traduit)
+- Firebase Crashlytics : actif seulement si `app/google-services.json` existe (jamais commité)
+
+## Arborescence
+
+```
+app/src/main/java/be/lumen/tv/
+  MainActivity.kt          touches 1–4 → HDMI 1–4, relance du délai OLED
+  MainViewModel.kt         état global, navigation, serveur d'envoi de photos (UploadState)
+  model/Models.kt          DeviceType (initiales + couleur), HdmiInput, InputAssignment, WallpaperChoice, AppSettings
+  data/InputsRepository    TvInputManager : ports HDMI, nom CEC, état, bascule (ACTION_VIEW passthrough)
+  data/AppsRepository      apps LEANBACK_LAUNCHER (+ LAUNCHER en option), lancement
+  data/SettingsRepository  DataStore
+  data/WallpaperRepository catalogue assets/wallpapers.json, MediaStore, phone_photos/, tile_images/
+  data/upload/             PhotoUploadServer (NanoHTTPD local) + assets/upload.html (page du téléphone)
+  data/WeatherRepository   Open-Meteo (géocodage + météo courante)
+  dream/LumenDreamService  écran de veille (fond + horloge + pixel shift)
+  ui/home/                 HomeScreen (accueil A), Tiles (SourceTile, AppTile…)
+  ui/assign/               AssignInputScreen + TileImagePicker (image de tuile : téléphone ou TV/USB)
+  ui/decoration/           DecorationScreen (Sélection / Depuis mon téléphone / Sur la TV / Aucun)
+  ui/settings/             QuickSettingsScreen
+  ui/apps/                 AllAppsScreen (appui long = favori)
+  ui/components/           FocusSurface (style de focus commun), PillButton, ToggleRow, HintBar, Backdrop, QrImage
+  ui/components/Overlays   PinDialog (code parental) et AppMenuOverlay (menu d'app), focus enfermé
+  remap/KeyRemapService    service d'accessibilité (flagRequestFilterKeyEvents) : appui court / long, apprentissage
+  remap/KeyActionRunner    exécution des actions (ouvrir Lumen, app, HDMI n, entrée suivante, muet…)
+  remap/KeyRemapBridge     lien service ↔ UI (connecté, apprentissage) + KeyNames (libellés, touches réservées)
+  ui/remap/RemapScreen     écran « Touches de la télécommande »
+```
+
+Unités : la TV 1080p est en densité 2× → 1920 px = 960 dp. Les cotes du canvas (px) sont divisées par 2.
+
+## Build, tests & installation
+
+**Plan de test : `docs/PLAN_DE_TEST.md`** — à suivre dans l'ordre (compilation → émulateur TV → Sony AG9) avant
+chaque version ; résultats dans `docs/RESULTATS_TESTS.md`.
+
+```bash
+./gradlew assembleDebug                 # app/build/outputs/apk/debug/app-debug.apk
+./gradlew testDebugUnitTest             # unitaires + spécification (spec/) + intégration Robolectric (integration/)
+./gradlew createDebugUnitTestCoverageReport   # couverture (lue par SonarQube)
+./gradlew connectedDebugAndroidTest     # end-to-end (androidTest/e2e) sur un émulateur Android TV
+./gradlew lintDebug sonar               # lint + SonarQube (SONAR_TOKEN dans l'environnement)
+```
+
+Tests : `src/test/.../model`, `remap`, `data` = unitaires · `spec/` = spécifications (Étant donné / Quand / Alors) ·
+`integration/` = Robolectric (DataStore, ressources) · `i18n/` = traductions complètes ·
+`src/androidTest/.../e2e` = end-to-end Compose + Hilt. Les éléments testés en e2e portent un `testTag`
+(`ui/TestTags.kt`).
+
+Sur la TV : Paramètres → Préférences de l'appareil → À propos → appuyer 7× sur « Build » → Options pour les
+développeurs → Débogage réseau / USB. Puis :
+
+```bash
+adb connect <ip-de-la-tv>:5555
+adb install -r app-debug.apk
+```
+
+### Bouton Home
+
+Sony ne laisse pas choisir le launcher. Trois options :
+
+0. **Remappeur intégré (recommandé)** : activer le service d'accessibilité « Lumen TV – touches »
+   (Paramètres → Préférences de l'appareil → Accessibilité), puis Réglages rapides → Touches de la télécommande →
+   « Bouton Home → Lumen TV ». Par ADB :
+   `adb shell settings put secure enabled_accessibility_services be.lumen.tv/.remap.KeyRemapService && adb shell settings put secure accessibility_enabled 1`
+   (attention : cette commande remplace la liste des services d'accessibilité déjà activés).
+1. Désactiver le launcher Google (réversible) :
+   `adb shell pm disable-user --user 0 com.google.android.tvlauncher`
+   (et éventuellement `com.google.android.tvrecommendations`). Au prochain appui sur Home, Android propose Lumen TV.
+   Retour arrière : `adb shell pm enable com.google.android.tvlauncher`.
+2. Garder le launcher Google et remapper la touche Home avec une app de type « Button Mapper » (service d'accessibilité).
+
+### GitHub Actions
+
+Dépôt `Momo-ELb/lumen-tv` (public), branche `main`. `.github/workflows/build.yml`, à chaque push et pull request :
+lint, tests JVM, couverture, SonarQube Cloud (si `SONAR_TOKEN`), APK debug + release. Sur `main` : tests
+end-to-end sur un émulateur Android TV, puis release `vX.Y.Z-buildN` avec `lumen-tv-vX.Y.Z.apk`.
+Pour sortir une version : augmenter `versionCode` / `versionName`, commit, push. Dependabot propose chaque semaine
+les mises à jour des dépendances et des actions.
+
+Secrets du dépôt (Settings → Secrets and variables → Actions), tous facultatifs :
+`LUMEN_KEYSTORE_BASE64` + `LUMEN_KEYSTORE_PASSWORD` (clé de signature), `SONAR_TOKEN` (SonarQube Cloud,
+organisation `momo-elb`, projet `Momo-ELb_lumen-tv`), `GOOGLE_SERVICES_JSON` (contenu de `google-services.json`).
+
+### Signature
+
+La clé PKCS12 (alias `lumentv`, SHA-1 `C5:59:59:01:2E:6C:92:72:54:F7:0F:43:B0:B4:8C:BB:BE:DA:CC:A9`) n'est **pas**
+dans le dépôt. En CI elle vient des secrets ; en local, dans `local.properties` (non commité) :
+`lumen.keystore=/chemin/lumen-tv.p12` et `lumen.keystore.password=…`. Sans clé, Android Studio signe avec sa
+clé debug : l'APK ne s'installe alors pas par-dessus une version signée avec la vraie clé (désinstaller d'abord).
+
+## Photos depuis le téléphone (remplace Google Photos)
+
+Pas d'API Google ni de compte : `data/upload/PhotoUploadServer` (NanoHTTPD) ouvre un petit serveur HTTP local
+pendant que l'onglet « Depuis mon téléphone » est affiché (`LifecycleResumeEffect` → arrêt en quittant l'onglet ou
+quand l'app passe en arrière-plan).
+
+- QR code → `http://<ip-locale>:8765/?t=<jeton>` (jeton aléatoire de 16 caractères, port 8765 à 8769).
+- `GET /` sert `assets/upload.html` : sélecteur de photos du téléphone (Google Photos compris sur Android), réduction
+  dans le navigateur à la taille qui couvre 1920×1080 (JPEG 90 %), envoi une par une avec progression (XHR).
+- `POST /upload` : corps brut ≤ 30 Mo, type reconnu par les premiers octets (JPEG, PNG, WebP, HEIC, GIF),
+  enregistré dans `filesDir/phone_photos/`. La première photo reçue devient le fond d'écran.
+- Appui long sur une photo reçue = suppression (retour au fond par défaut si c'était le fond actif).
+- Limite : téléphone et TV sur le même réseau ; ce n'est pas un album synchronisé.
+
+L'ancienne intégration Google Photos Picker API a été retirée (elle demandait un projet Google Cloud et un
+client OAuth Android lié au SHA-1).
+
+## Catalogue de fonds
+
+`app/src/main/assets/wallpapers.json` : 10 photos Pexels (licence Pexels, attribution facultative), chargées
+par URL (`?w=1920&h=1080&fit=crop`) et mises en cache par Coil. Pour en changer : éditer le JSON (id, titre, url, auteur).
+Pour embarquer les images dans l'APK (hors-ligne) : les placer dans `res/drawable-nodpi/` et remplacer `url` par
+une ressource dans `WallpaperRepository.modelFor()`.
+
+## Feuille de route
+
+### v0.1 (livrée)
+- Accueil A : horloge, tuiles HDMI (CEC, état), apps (bannières ou texte), aide, touches 1–4
+- Assigner une entrée : 11 types, nom, options (CEC wake, mode Jeu, masquer en mode enfants)
+- Décoration : catalogue 10 photos, Google Photos (Picker API, remplacé en v0.3.1), images TV/USB, aucun fond,
+  assombrir, flou, rotation
+- Réglages rapides : raccourcis système, mode enfants (sans PIN), protection OLED, apps non TV, bannières
+- Toutes les apps + favoris (appui long)
+
+### v0.2 (livrée)
+- Mode enfants avec code parental à 4 chiffres (`PinDialog`, chiffres de la télécommande acceptés) : requis pour quitter
+  le mode et pour ouvrir Réglages / Assigner / Décoration / Toutes les apps tant qu'il est actif. Code stocké en clair
+  dans le DataStore privé de l'app (verrou parental, pas un secret).
+- Menu d'app en appui long (`AppMenuOverlay`) : ouvrir, favoris, déplacer à gauche/droite, infos de l'app
+- Écran de veille `dream/LumenDreamService` (vues classiques) : fond choisi à 30 %, horloge, pixel shift ; à activer
+  dans Paramètres → Écran de veille
+- Météo Open-Meteo (géocodage + température + libellé) à côté de la date ; ville dans Réglages rapides
+- Pixel shift sur l'accueil quand l'écran est atténué ; le focus reste enfermé dans les fenêtres superposées
+- Mode Jeu : interrupteur conservé mais sans effet (pas d'intent Sony documenté) — voir v0.3
+
+### v0.3 (livrée) — remappeur de touches
+- Service d'accessibilité `KeyRemapService` : filtre les touches avant les apps, Home compris. Mappings stockés
+  dans DataStore (`key_mappings`, JSON), identifiés par keyCode ou par scanCode pour les touches Sony sans keyCode.
+- Appui court (au relâchement) et appui long (≥ 600 ms). Si une touche a une action longue mais pas d'action courte,
+  le comportement normal n'est reproduit que pour Home (`GLOBAL_ACTION_HOME`, avec garde anti-boucle de 800 ms),
+  le volume (AudioManager) et les touches média (`dispatchMediaKeyEvent`) ; l'UI prévient pour les autres touches.
+- Flèches, OK, Retour jamais remappés (`KeyNames.isReserved`). « Ne rien faire » interdit sur Home.
+- Apprentissage : `KeyRemapBridge.learner` capture la prochaine touche relâchée (15 s, Retour annule).
+- Actions : comportement normal, accueil / réglages / décoration / toutes les apps de Lumen, HDMI n, entrée suivante,
+  couper le son, Paramètres Android TV, ouvrir une app, ne rien faire. En mode enfants : apps hors favoris, entrées
+  masquées et Paramètres Android TV bloqués.
+- Lumen TV gère `onNewIntent` : Home (catégorie HOME ou extra `be.lumen.tv.OPEN`) ramène à l'accueil.
+- Limite : certaines touches traitées par Sony avant le filtre d'accessibilité (selon firmware : Netflix, Assistant)
+  ne remontent pas ; l'apprentissage ne réagit alors pas.
+
+### v0.3.1 (livrée)
+- Google Photos Picker API remplacée par l'envoi depuis le téléphone (serveur local + QR code, sans compte)
+- Clé de signature fixe pour toutes les builds (hors dépôt depuis le passage en public)
+
+### v0.3.2 (livrée)
+- Image personnalisée par tuile (`InputAssignment.imagePath`, fichiers dans `filesDir/tile_images/`) : envoyée
+  depuis le téléphone (serveur local en mode `UploadTarget.TILE`) ou copiée depuis les images de la TV / USB.
+  Rendu plein cadre (Crop) avec badge « HDMI n · état ». Images inutilisées supprimées à l'enregistrement
+  (sauf celles de moins de 10 min). L'app n'embarque aucun logo de marque : l'image vient toujours de l'utilisateur.
+
+### Features inspirées des launchers TV du marché
+
+Liste de fonctions établie en déc. 2026 en étudiant les launchers TV existants. **Aucun code, image, icône, fond ou
+son d'une autre app n'est repris** : chaque fonction est écrite pour Lumen, avec ses propres visuels. Les versions
+ci-dessous regroupent les features retenues.
+
+### v0.4 — accueil modulable
+- Accueil = liste de rangées (`HomeLayout`, JSON dans DataStore) : Sources HDMI, rangées d'apps perso, rangée de
+  widgets, Dock en bas. Créer, renommer, réordonner, supprimer une rangée.
+- Dispositions de rangée : En ligne, Grille (2 lignes), Projecteur (1re tuile ×2), Vedette (3 grandes puis normales)
+- Grandes tuiles d'app (×2) et widgets dans les rangées : Horloge, Météo, Système (stockage, mémoire), Dernière app
+- Dock : apps choisies, surface (sombre, translucide, aucune), taille, s'estompe au repos
+- Dossiers d'apps (dans le Dock et les rangées) : créer, renommer, dissoudre, vue grille
+- Capsule d'état en haut : heure, date, météo, entrée TV active, réseau (Wi-Fi / Ethernet)
+- Taille du contenu : Petit, Normal, Grand, Très grand
+- Toutes les apps : catégories automatiques (Vidéo, Musique, Jeux, Outils…) et catégories perso, apps masquées
+- Menu d'app complet : ouvrir, Dock, ajouter à une rangée ou un dossier, déplacer, renommer, image, forme, couleur
+  du nom, masquer, verrouiller par PIN, infos, désinstaller
+- Verrou PIN par app ou par entrée HDMI (même code que le mode enfants)
+- Image d'icône perso par app (téléphone ou TV/USB, comme les tuiles), formes : arrondi, capsule, carré, squircle
+
+### v0.5 — contenus et téléphone
+- Rangée « Reprendre » (Watch Next) et rangées de contenu des apps (`TvContractCompat` preview programs).
+  Permissions à vérifier sur la AG9 (`READ_EPG_DATA`, accès aux programmes des autres apps) ; ADB si besoin.
+- Recherche globale : apps, entrées, réglages Lumen ; saisie depuis le téléphone (QR)
+- Lecture en cours : mini-lecteur sur l'accueil (`MediaSessionManager`, demande l'accès aux notifications)
+- Téléphone : éditer l'accueil (ordre du Dock, nouvelle rangée) avec validation sur la TV, note affichée sur
+  l'accueil (1 h à 3 jours), envoi de vidéos en plus des photos
+- Partage Android : « Utiliser dans Lumen TV » (`ACTION_SEND` image ou vidéo)
+
+### v0.6 — apparence
+- Scénarios d'accueil : mises en page complètes (Par défaut = accueil A, Zen, Cinéma, Mosaïque, Bureau)
+- Thèmes prêts et couleurs tirées du fond (Palette)
+- Effets de focus au choix, polices (libres de droits, embarquées), looks enregistrés (apparence en JSON)
+- Verre et flou : `RenderEffect` (Android 12+). Repli translucide sans flou sur la AG9, qui n'a pas Android 12.
+- Packs d'icônes (format `appfilter.xml`) et styles d'icônes générés à partir du logo (plaque, contour, néon…)
+
+### v0.7 — fonds et écran de veille
+- Navigateur Pexels (photos et vidéos par thème et couleur ; clé API Pexels gratuite, saisie depuis le téléphone)
+- Vidéo en fond d'écran (Media3 ExoPlayer, muette, en boucle)
+- Album photo tournant (dossiers de la TV, ordre ou aléatoire, intervalle) ; serveur photo Immich ou WebDAV
+- Atelier d'encadrement et mode Art : cadre, passe-partout, plaque sous l'image (fond et / ou veille)
+- Écran de veille enrichi (plusieurs sources, vidéos), horloge au repos, mise en veille auto, météo animée
+
+### v0.8 — widgets
+- Widgets de base (horloge, météo 3 villes, système, réseau, dernière app), agenda ICS, actualités RSS / Atom
+  (6 flux), marchés (taux BCE, crypto), note depuis le téléphone, QR Wi-Fi invités
+
+### v0.9 — maison, appareils, famille
+- Pilotage HDMI-CEC (allumer / mettre en veille ; `HdmiControlManager` est réservé au système : à tester)
+- Bluetooth et sortie audio, batterie de la télécommande ; recopie d'écran (ouvrir une app réceptrice installée)
+- Éclairage d'ambiance WLED / Hyperion (couleurs du fond Lumen : l'image HDMI n'est pas capturable par une app)
+- Home Assistant (jeton longue durée, pièces, entités, scènes ; PIN pour les commandes à risque) et Webhooks
+- Minuteur enfant : durée fixe, écran « C'est fini ! », temps en plus avec PIN
+
+### Hors sélection (à rediscuter)
+- Mode Jeu (interrupteur sans effet aujourd'hui), profils, double appui du remappeur, statistiques d'usage,
+  export / import de la configuration
+
+## Conventions
+
+- Tout élément focusable passe par `FocusSurface` (bord blanc + zoom + halo) pour rester cohérent.
+- Commentaires et docs en français, termes techniques en anglais (focus, passthrough, keystore…). Textes de l'UI
+  uniquement dans `strings.xml` (EN / FR / NL), avec `start` / `end` plutôt que `left` / `right` (arabe prévu).
+- Accessibilité : chaque tuile ou bouton sans texte visible a une `contentDescription` lisible par TalkBack.
+- Aucun logo de marque embarqué dans l'app ni dessiné dans le code : par défaut initiales + couleur ; l'utilisateur
+  peut mettre sa propre image sur une tuile.
+- Garder les écrans lisibles à 3 m : corps ≥ 9 sp (18 px), titres ≥ 24 sp.
