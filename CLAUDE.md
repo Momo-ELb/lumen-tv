@@ -76,8 +76,19 @@ export SONAR_HOST_URL=http://127.0.0.1:9000 SONAR_TOKEN=$(.github/scripts/sonar_
 
 Tests : `src/test/.../model`, `remap`, `data` = unitaires · `spec/` = spécifications (Étant donné / Quand / Alors) ·
 `integration/` = Robolectric (DataStore, ressources) · `i18n/` = traductions complètes ·
-`src/androidTest/.../e2e` = end-to-end Compose + Hilt. Les éléments testés en e2e portent un `testTag`
-(`ui/TestTags.kt`).
+`ui/` = la vraie app (MainActivity + Hilt) rendue par Robolectric : chaque écran et chaque fenêtre, et **chacun de
+leurs boutons** essayé depuis le même état de départ (`LumenScreenDriver.pressEverything`) ·
+`src/androidTest/.../e2e` = end-to-end Compose + Hilt sur émulateur Android TV. Écrans et fenêtres portent un
+`testTag` (`ui/TestTags.kt`) qui sert de périmètre aux tests.
+
+Outils de test (`src/test/.../support`) : `Fixtures` (10 apps fictives dans le PackageManager, accueil complet, PNG,
+météo et images hors-ligne via `coil-test`), `LumenAppTest` (base Robolectric + Hilt, `@BindValue` de la météo),
+`LumenScreenDriver`, `ownedViewModel` (ViewModel créé à la main mais nettoyé en fin de test), `RealTime`, `HangDump`
+(pile des threads d'un test bloqué, affichée par la CI). Pièges déjà rencontrés :
+- sous Robolectric, `Thread.sleep` et `System.currentTimeMillis` suivent l'horloge simulée : attendre avec `RealTime` ;
+- ne jamais bloquer le thread principal (`runBlocking`) pendant qu'une écriture DataStore est en vol :
+  `SettingsRepository.update` passe sur IO pour cette raison ;
+- appeler `onNewIntent` par réflexion casse le cycle de vie : passer par `ActivityController.newIntent`.
 
 Sur la TV : Paramètres → Préférences de l'appareil → À propos → appuyer 7× sur « Build » → Options pour les
 développeurs → Débogage réseau / USB. Puis :
@@ -118,7 +129,8 @@ SonarQube : comme les autres projets, un SonarQube Community jetable démarre su
 (`.github/scripts/sonar_server.sh`, image épinglée) : ni compte, ni jeton, rien n'est envoyé ailleurs.
 `.github/scripts/sonar_report.py` juge tout le code et fait échouer la CI pour tout bug, vulnérabilité ou point de
 sécurité absent de `.github/sonar-accept.txt` (« règle fichier # raison »), ou une couverture JVM sous
-`SONAR_COVERAGE_MIN`. Rapport dans le résumé du run et l'artefact `rapports`.
+`SONAR_COVERAGE_MIN` (**80 %**, comme les autres projets ; 85 % mesurés fin déc. 2026). Rapport dans le résumé du
+run et l'artefact `rapports`, avec la couverture fichier par fichier.
 
 ### Signature
 
