@@ -44,12 +44,16 @@ abstract class LumenAppTest {
             tileImage = Fixtures.image(File(ctx.filesDir, "tile_images"), "tuile-test.png").absolutePath
             Fixtures.image(File(ctx.filesDir, "phone_photos"), "photo-test.png")
             rich = Fixtures.richSettings(tileImage)
+            Fixtures.offlineImages(ctx)
             runBlocking { SettingsRepository(ctx).update { rich } }
         }
     }
 
     @get:Rule(order = 2)
     val compose = createAndroidComposeRule<MainActivity>()
+
+    @get:Rule(order = 3)
+    val hangDump = HangDump()
 
     @Inject
     lateinit var settingsRepo: SettingsRepository

@@ -5,6 +5,12 @@ import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
 import android.content.pm.ResolveInfo
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
+import coil.Coil
+import coil.ImageLoader
+import coil.annotation.ExperimentalCoilApi
+import coil.test.FakeImageLoaderEngine
 import be.lumen.tv.data.WeatherRepository
 import be.lumen.tv.model.AppCustom
 import be.lumen.tv.model.AppFolder
@@ -101,6 +107,13 @@ object Fixtures {
     fun image(dir: File, name: String): File {
         dir.mkdirs()
         return File(dir, name).apply { writeBytes(PNG) }
+    }
+
+    /** Coil sans réseau : chaque image demandée (photos Pexels, icônes, fichiers) devient un aplat gris. */
+    @OptIn(ExperimentalCoilApi::class)
+    fun offlineImages(context: Context) {
+        val engine = FakeImageLoaderEngine.Builder().default(ColorDrawable(Color.GRAY)).build()
+        Coil.setImageLoader(ImageLoader.Builder(context).components { add(engine) }.build())
     }
 
     /** Open-Meteo hors-ligne : géocodage puis météo courante. */

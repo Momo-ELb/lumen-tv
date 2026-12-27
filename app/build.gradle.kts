@@ -177,6 +177,7 @@ dependencies {
     testImplementation(composeBom)
     testImplementation(libs.compose.ui.test.junit4)
     testImplementation(libs.hilt.android.testing)
+    testImplementation(libs.coil.test) // images servies hors-ligne dans les tests
     kspTest(libs.hilt.compiler)
 
     // Tests end-to-end (émulateur Android TV)
