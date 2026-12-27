@@ -61,7 +61,7 @@ jobs:
 
       - name: Rapports de tests
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: rapports
           path: |
@@ -77,7 +77,7 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk "out/lumen-tv-v${version}.apk"
           echo "version=${version}" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: lumen-tv-v${{ steps.apk.outputs.version }}
           path: out/*.apk
@@ -128,7 +128,7 @@ jobs:
 
       - name: Rapports end-to-end
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: rapports-e2e
           path: app/build/reports/androidTests/
