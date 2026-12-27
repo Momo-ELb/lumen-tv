@@ -66,6 +66,7 @@ fun PinDialog(
 ) {
     val firstKey = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { firstKey.requestFocus() } }
+    val entered = stringResource(R.string.pin_digits_entered, request.input.length)
 
     OverlayScrim {
         Column(
@@ -91,7 +92,6 @@ fun PinDialog(
                 }
             }
 
-            val entered = stringResource(R.string.pin_digits_entered, request.input.length)
             Text(
                 request.error ?: stringResource(R.string.pin_hint),
                 fontSize = 9.sp,
