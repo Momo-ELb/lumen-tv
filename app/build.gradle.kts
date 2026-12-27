@@ -29,7 +29,12 @@ val hasReleaseKey = keystorePath != null && file(keystorePath).exists()
 
 android {
     namespace = "be.lumen.tv"
-    compileSdk = 37
+    // Compose 1.13 demande Android 37.1 ou plus pour compiler (sans effet sur les appareils visés).
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
 
     defaultConfig {
         applicationId = "be.lumen.tv"
@@ -87,8 +92,6 @@ android {
     }
 
     lint {
-        xmlReport = true
-        xmlOutput = file("build/reports/lint-results-debug.xml")
         abortOnError = true
         warningsAsErrors = false
     }
