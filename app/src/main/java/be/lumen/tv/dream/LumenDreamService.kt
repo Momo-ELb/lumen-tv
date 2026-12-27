@@ -67,6 +67,12 @@ class LumenDreamService : DreamService() {
         isFullscreen = true
         isScreenBright = false
 
+        setContentView(buildContent())
+        handler.post(tick)
+    }
+
+    /** Fond, horloge et date ; séparé de [onAttachedToWindow] pour être testé sans fenêtre. */
+    internal fun buildContent(): FrameLayout {
         val density = resources.displayMetrics.density
         fun dp(v: Int) = (v * density).toInt()
 
@@ -105,16 +111,16 @@ class LumenDreamService : DreamService() {
             },
         )
 
-        setContentView(root)
-
         scope.launch {
             val settings = settingsRepository.settings.first()
             val model = wallpaperRepository.modelFor(settings.wallpaper)
             if (model != null) image.load(model) { crossfade(600) }
         }
-
-        handler.post(tick)
+        return root
     }
+
+    /** Met l'horloge à l'heure et décale l'image (pixel shift) ; se relance à la minute suivante. */
+    internal fun tickNow() = tick.run()
 
     override fun onDetachedFromWindow() {
         handler.removeCallbacks(tick)

@@ -1,5 +1,7 @@
 package be.lumen.tv.ui.remap
 
+import be.lumen.tv.ui.TestTags
+import androidx.compose.ui.platform.testTag
 import android.content.Intent
 import android.provider.Settings
 import android.view.KeyEvent
@@ -99,7 +101,7 @@ fun RemapScreen(vm: MainViewModel, onBack: () -> Unit) {
     val selected = mappings.firstOrNull { it.id == selectedId } ?: mappings.firstOrNull()
     val hasHome = mappings.any { it.keyCode == KeyEvent.KEYCODE_HOME }
 
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
+    Box(Modifier.fillMaxSize().background(Color.Black).testTag(TestTags.REMAP)) {
         Column(
             Modifier
                 .fillMaxSize()
@@ -459,7 +461,7 @@ private fun AppPicker(apps: List<TvApp>, onPick: (TvApp) -> Unit) {
             runCatching { first.requestFocus() }
         }
     }
-    OverlayScrim {
+    OverlayScrim(Modifier.testTag(TestTags.APP_SEARCH)) {
         Column(
             Modifier
                 .width(760.dp)
@@ -507,7 +509,7 @@ private fun AppPicker(apps: List<TvApp>, onPick: (TvApp) -> Unit) {
 /** Pendant l'apprentissage, le service capture la prochaine touche : rien n'est focusable ici. */
 @Composable
 private fun LearningOverlay(message: String?) {
-    OverlayScrim {
+    OverlayScrim(Modifier.testTag(TestTags.LEARNING)) {
         Column(
             Modifier
                 .width(340.dp)

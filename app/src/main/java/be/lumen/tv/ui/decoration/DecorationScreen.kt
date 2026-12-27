@@ -1,5 +1,7 @@
 package be.lumen.tv.ui.decoration
 
+import be.lumen.tv.ui.TestTags
+import androidx.compose.ui.platform.testTag
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -112,6 +114,7 @@ fun DecorationScreen(vm: MainViewModel, onBack: () -> Unit) {
     Column(
         Modifier
             .fillMaxSize()
+            .testTag(TestTags.DECORATION)
             .background(Color.Black)
             .padding(horizontal = 32.dp, vertical = 24.dp),
     ) {

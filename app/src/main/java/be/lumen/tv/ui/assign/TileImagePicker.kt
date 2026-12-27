@@ -1,5 +1,7 @@
 package be.lumen.tv.ui.assign
 
+import be.lumen.tv.ui.TestTags
+import androidx.compose.ui.platform.testTag
 import android.Manifest
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -107,7 +109,7 @@ fun TileImagePicker(vm: MainViewModel, onPick: (String) -> Unit) {
     val firstTab = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { firstTab.requestFocus() } }
 
-    OverlayScrim {
+    OverlayScrim(Modifier.testTag(TestTags.TILE_PICKER)) {
         Column(
             Modifier
                 .width(780.dp)

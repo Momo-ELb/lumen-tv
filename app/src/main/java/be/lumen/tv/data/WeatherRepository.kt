@@ -12,9 +12,14 @@ import java.net.URL
 import java.net.URLEncoder
 import kotlin.math.roundToInt
 
-/** Météo via Open-Meteo (gratuit, sans clé) : géocodage de la ville puis température courante. */
+/**
+ * Météo via Open-Meteo (gratuit, sans clé) : géocodage de la ville puis température courante.
+ * [download] lit une URL et renvoie le corps de la réponse ; les tests en donnent une version hors-ligne.
+ */
 @Singleton
-class WeatherRepository @Inject constructor() {
+class WeatherRepository internal constructor(private val download: (String) -> String) {
+
+    @Inject constructor() : this(::httpGet)
 
     data class Place(val latitude: Double, val longitude: Double, val label: String)
 
@@ -60,18 +65,19 @@ class WeatherRepository @Inject constructor() {
         else -> ""
     }
 
-    private fun get(url: String): JSONObject {
-        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-            requestMethod = "GET"
-            connectTimeout = 10_000
-            readTimeout = 10_000
-        }
-        try {
-            if (conn.responseCode !in 200..299) throw IOException("Open-Meteo ${conn.responseCode}")
-            val text = conn.inputStream.bufferedReader().use { it.readText() }
-            return JSONObject(text)
-        } finally {
-            conn.disconnect()
-        }
+    private fun get(url: String): JSONObject = JSONObject(download(url))
+}
+
+private fun httpGet(url: String): String {
+    val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+        requestMethod = "GET"
+        connectTimeout = 10_000
+        readTimeout = 10_000
+    }
+    try {
+        if (conn.responseCode !in 200..299) throw IOException("Open-Meteo ${conn.responseCode}")
+        return conn.inputStream.bufferedReader().use { it.readText() }
+    } finally {
+        conn.disconnect()
     }
 }

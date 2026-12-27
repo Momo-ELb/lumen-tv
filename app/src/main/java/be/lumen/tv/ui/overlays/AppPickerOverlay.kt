@@ -1,5 +1,7 @@
 package be.lumen.tv.ui.overlays
 
+import be.lumen.tv.ui.TestTags
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -71,7 +73,7 @@ fun AppPickerOverlay(target: AppPickerTarget, apps: List<TvApp>, settings: AppSe
     val first = remember(target) { FocusRequester() }
     LaunchedEffect(target) { runCatching { first.requestFocus() } }
 
-    OverlayScrim {
+    OverlayScrim(Modifier.testTag(TestTags.PICKER)) {
         Column(
             Modifier
                 .width(760.dp)

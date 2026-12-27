@@ -111,6 +111,8 @@ kotlin {
 }
 
 tasks.withType<Test>().configureEach {
+    // Les écrans Compose rendus par Robolectric demandent plus que les 512 Mo par défaut.
+    maxHeapSize = "3g"
     // Les classes chargées par Robolectric n'ont pas d'emplacement connu de JaCoCo : sans ce réglage,
     // tout ce que les tests Robolectric exécutent (écrans, ViewModel, dépôts) n'est pas compté.
     extensions.configure<JacocoTaskExtension> {

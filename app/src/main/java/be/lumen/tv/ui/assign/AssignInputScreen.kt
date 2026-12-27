@@ -1,5 +1,7 @@
 package be.lumen.tv.ui.assign
 
+import be.lumen.tv.ui.TestTags
+import androidx.compose.ui.platform.testTag
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -80,7 +82,7 @@ fun AssignInputScreen(vm: MainViewModel, initialInputId: String?, onBack: () -> 
     var pickingImage by remember { mutableStateOf(false) }
     BackHandler(enabled = pickingImage) { pickingImage = false }
 
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().testTag(TestTags.ASSIGN)) {
     Column(
         Modifier
             .fillMaxSize()

@@ -9,4 +9,18 @@ object TestTags {
     const val SETTINGS = "settings_screen"
     const val EDIT_HOME = "edit_home_screen"
     const val ALL_APPS = "all_apps_screen"
+    const val ASSIGN = "assign_screen"
+    const val DECORATION = "decoration_screen"
+    const val REMAP = "remap_screen"
+
+    // Fenêtres superposées (OverlayScrim)
+    const val APP_MENU = "app_menu"
+    const val FOLDER = "folder_overlay"
+    const val PICKER = "app_picker"
+    const val RENAME = "rename_dialog"
+    const val APPEARANCE = "appearance_overlay"
+    const val PIN = "pin_dialog"
+    const val TILE_PICKER = "tile_image_picker"
+    const val LEARNING = "learning_overlay"
+    const val APP_SEARCH = "remap_app_picker"
 }

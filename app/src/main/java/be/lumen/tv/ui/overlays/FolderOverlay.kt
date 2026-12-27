@@ -1,5 +1,7 @@
 package be.lumen.tv.ui.overlays
 
+import be.lumen.tv.ui.TestTags
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -47,7 +49,7 @@ fun FolderOverlay(folder: AppFolder, apps: List<TvApp>, settings: AppSettings, v
     LaunchedEffect(folder.id) { runCatching { first.requestFocus() } }
     val kids = settings.kidsMode
 
-    OverlayScrim {
+    OverlayScrim(Modifier.testTag(TestTags.FOLDER)) {
         Column(
             Modifier
                 .width(470.dp)

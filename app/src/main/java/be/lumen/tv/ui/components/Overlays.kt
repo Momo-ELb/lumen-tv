@@ -1,5 +1,7 @@
 package be.lumen.tv.ui.components
 
+import be.lumen.tv.ui.TestTags
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
@@ -39,9 +41,9 @@ import be.lumen.tv.ui.theme.LumenColors
 /** Fond assombri commun aux fenêtres superposées ; le focus ne peut pas en sortir avec le D-pad. */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-internal fun OverlayScrim(content: @Composable () -> Unit) {
+internal fun OverlayScrim(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Box(
-        Modifier
+        modifier
             .fillMaxSize()
             .background(Color.Black.copy(alpha = 0.75f)),
         contentAlignment = Alignment.Center,
@@ -68,7 +70,7 @@ fun PinDialog(
     LaunchedEffect(Unit) { runCatching { firstKey.requestFocus() } }
     val entered = stringResource(R.string.pin_digits_entered, request.input.length)
 
-    OverlayScrim {
+    OverlayScrim(Modifier.testTag(TestTags.PIN)) {
         Column(
             Modifier
                 .width(260.dp)

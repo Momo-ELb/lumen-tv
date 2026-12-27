@@ -1,5 +1,7 @@
 package be.lumen.tv.ui.overlays
 
+import be.lumen.tv.ui.TestTags
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -85,7 +87,7 @@ fun AppMenuOverlay(state: AppMenuState, settings: AppSettings, vm: MainViewModel
         else -> null
     }
 
-    OverlayScrim {
+    OverlayScrim(Modifier.testTag(TestTags.APP_MENU)) {
         Column(
             Modifier
                 .width(300.dp)

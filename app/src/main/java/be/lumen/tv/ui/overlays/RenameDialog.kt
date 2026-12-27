@@ -1,5 +1,7 @@
 package be.lumen.tv.ui.overlays
 
+import be.lumen.tv.ui.TestTags
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -52,7 +54,7 @@ fun RenameDialog(request: RenameRequest, onSubmit: (String?) -> Unit, onCancel: 
     val field = remember { FocusRequester() }
     LaunchedEffect(request) { runCatching { field.requestFocus() } }
 
-    OverlayScrim {
+    OverlayScrim(Modifier.testTag(TestTags.RENAME)) {
         Column(
             Modifier
                 .width(360.dp)

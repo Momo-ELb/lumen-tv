@@ -1,5 +1,7 @@
 package be.lumen.tv.ui.overlays
 
+import be.lumen.tv.ui.TestTags
+import androidx.compose.ui.platform.testTag
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -65,7 +67,7 @@ fun AppearanceOverlay(app: TvApp, settings: AppSettings, vm: MainViewModel) {
     val first = remember { FocusRequester() }
     LaunchedEffect(app.packageName) { runCatching { first.requestFocus() } }
 
-    OverlayScrim {
+    OverlayScrim(Modifier.testTag(TestTags.APPEARANCE)) {
         Column(
             Modifier
                 .width(380.dp)
