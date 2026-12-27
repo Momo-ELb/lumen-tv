@@ -1,8 +1,9 @@
 package be.lumen.tv.e2e
 
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import be.lumen.tv.MainActivity
 import be.lumen.tv.ui.TestTags
 import dagger.hilt.android.testing.HiltAndroidRule
@@ -23,6 +24,12 @@ class HomeEndToEndTest {
     @get:Rule(order = 1)
     val compose = createAndroidComposeRule<MainActivity>()
 
+    /** Les tuiles Compose for TV ne réagissent pas au toucher : on déclenche leur action « clic » (OK). */
+    private fun ok(tag: String) {
+        compose.onNodeWithTag(tag).performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForIdle()
+    }
+
     @Test
     fun accueil_affiche_les_sources_et_le_dock() {
         compose.onNodeWithTag(TestTags.HOME).assertExists()
@@ -31,15 +38,16 @@ class HomeEndToEndTest {
 
     @Test
     fun reglages_rapides_s_ouvrent_depuis_l_accueil_et_retour_revient() {
-        compose.onNodeWithTag(TestTags.OPEN_SETTINGS).performClick()
+        ok(TestTags.OPEN_SETTINGS)
         compose.onNodeWithTag(TestTags.SETTINGS).assertExists()
         compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
         compose.onNodeWithTag(TestTags.HOME).assertExists()
     }
 
     @Test
     fun modifier_l_accueil_s_ouvre_depuis_l_accueil() {
-        compose.onNodeWithTag(TestTags.OPEN_EDIT_HOME).performClick()
+        ok(TestTags.OPEN_EDIT_HOME)
         compose.onNodeWithTag(TestTags.EDIT_HOME).assertExists()
     }
 }
