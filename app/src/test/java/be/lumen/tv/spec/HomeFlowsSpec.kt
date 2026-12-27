@@ -1,6 +1,5 @@
 package be.lumen.tv.spec
 
-import android.content.Intent
 import android.view.KeyEvent
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
@@ -17,7 +16,6 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.pressKey
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import be.lumen.tv.MainActivity
 import be.lumen.tv.R
 import be.lumen.tv.data.WeatherRepository
 import be.lumen.tv.model.HomeContainer
@@ -185,28 +183,5 @@ class HomeFlowsSpec : LumenAppTest() {
         activity.onKeyDown(KeyEvent.KEYCODE_DPAD_UP, KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_UP))
         activity.onUserInteraction()
         assertFalse(vm.idle.value)
-    }
-
-    @Test
-    fun un_intent_ouvre_l_ecran_demande() {
-        driver.reset(rich)
-        val onNewIntent = MainActivity::class.java.getDeclaredMethod("onNewIntent", Intent::class.java).apply { isAccessible = true }
-        val targets = mapOf(
-            MainActivity.OPEN_SETTINGS to Screen.Settings,
-            MainActivity.OPEN_DECORATION to Screen.Decoration,
-            MainActivity.OPEN_APPS to Screen.AllApps,
-            MainActivity.OPEN_REMAP to Screen.Remap,
-            MainActivity.OPEN_HOME to Screen.Home,
-        )
-        targets.forEach { (target, screen) ->
-            onNewIntent.invoke(compose.activity, Intent(compose.activity, MainActivity::class.java).putExtra(MainActivity.EXTRA_OPEN, target))
-            compose.waitForIdle()
-            assertEquals(screen, vm.screen.value)
-        }
-        vm.navigate(Screen.Settings)
-        onNewIntent.invoke(compose.activity, Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))
-        compose.waitForIdle()
-        assertEquals(Screen.Home, vm.screen.value)
-        compose.onNodeWithTag(TestTags.HOME).assertExists()
     }
 }

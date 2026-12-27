@@ -113,9 +113,8 @@ kotlin {
 tasks.withType<Test>().configureEach {
     // Les écrans Compose rendus par Robolectric demandent plus que les 512 Mo par défaut.
     maxHeapSize = "3g"
-    // Diagnostic d'un test bloqué : pile des threads (HangDump) et journal du ramasse-miettes.
+    // Pile des threads d'un test bloqué (support/HangDump), affichée par la CI.
     systemProperty("lumen.hangDump", layout.buildDirectory.file("hang-dump.txt").get().asFile.absolutePath)
-    jvmArgs("-Xlog:gc:file=${layout.buildDirectory.file("gc.log").get().asFile.absolutePath}")
     // Les classes chargées par Robolectric n'ont pas d'emplacement connu de JaCoCo : sans ce réglage,
     // tout ce que les tests Robolectric exécutent (écrans, ViewModel, dépôts) n'est pas compté.
     extensions.configure<JacocoTaskExtension> {

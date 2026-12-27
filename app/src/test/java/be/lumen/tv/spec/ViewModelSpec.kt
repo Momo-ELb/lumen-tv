@@ -20,6 +20,7 @@ import be.lumen.tv.model.WallpaperChoice
 import be.lumen.tv.model.WallpaperRotation
 import be.lumen.tv.remap.KeyRemapBridge
 import be.lumen.tv.support.Fixtures
+import be.lumen.tv.support.RealTime
 import be.lumen.tv.ui.Screen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -82,13 +83,7 @@ class ViewModelSpec {
     private fun waitSettings(condition: (AppSettings) -> Boolean): AppSettings =
         runBlocking { withTimeout(5_000) { vm.settings.first(condition) } }
 
-    private fun waitFor(condition: () -> Boolean) {
-        val end = System.currentTimeMillis() + 5_000
-        while (!condition()) {
-            check(System.currentTimeMillis() < end) { "délai dépassé" }
-            Thread.sleep(20)
-        }
-    }
+    private fun waitFor(condition: () -> Boolean) = RealTime.waitUntil(condition = condition)
 
     private fun post(readyUrl: String, body: ByteArray): Int {
         val uri = URI(readyUrl)

@@ -13,6 +13,7 @@ import be.lumen.tv.model.AppSettings
 import be.lumen.tv.model.KeyAction
 import be.lumen.tv.model.KeyMapping
 import be.lumen.tv.model.WallpaperChoice
+import be.lumen.tv.support.RealTime
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.HiltTestApplication
@@ -22,7 +23,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -59,14 +59,7 @@ class ServicesTest {
         KeyRemapBridge.connected.value = false
     }
 
-    private fun idleUntil(condition: () -> Boolean) {
-        repeat(300) {
-            shadowOf(Looper.getMainLooper()).idle()
-            if (condition()) return
-            Thread.sleep(10)
-        }
-        fail("condition jamais remplie")
-    }
+    private fun idleUntil(condition: () -> Boolean) = RealTime.waitUntil(condition = condition)
 
     private fun KeyRemapService.call(name: String) {
         KeyRemapService::class.java.getDeclaredMethod(name).apply { isAccessible = true }.invoke(this)
