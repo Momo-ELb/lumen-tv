@@ -1,7 +1,7 @@
 name: CI – tests, SonarQube et APK
 
 # À chaque push et pull request : lint, tests (unitaires, spécification, intégration), couverture,
-# analyse SonarQube Cloud, APK. Sur main : tests end-to-end sur un émulateur Android TV et release de l'APK.
+# analyse SonarQube (serveur Community jetable sur le runner, sans compte ni jeton), APK. Sur main : tests end-to-end sur un émulateur Android TV et release de l'APK.
 on:
   push:
     branches: [main]
@@ -17,9 +17,7 @@ concurrency:
 
 env:
   # Secrets du dépôt (Settings → Secrets and variables → Actions). Tous facultatifs :
-  # sans clé, l'APK est signé avec une clé debug ; sans SONAR_TOKEN, l'analyse est sautée ;
-  # sans GOOGLE_SERVICES_JSON, Crashlytics est désactivé.
-  SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+  # sans clé, l'APK est signé avec une clé debug ; sans GOOGLE_SERVICES_JSON, Crashlytics est désactivé.
   LUMEN_KEYSTORE_BASE64: ${{ secrets.LUMEN_KEYSTORE_BASE64 }}
   LUMEN_KEYSTORE_PASSWORD: ${{ secrets.LUMEN_KEYSTORE_PASSWORD }}
   GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
@@ -66,9 +64,22 @@ jobs:
           PY
           done
 
-      - name: Analyse SonarQube Cloud
-        if: env.SONAR_TOKEN != ''
-        run: ./gradlew --no-daemon sonar
+      # Bloquant : tout bug, vulnérabilité ou point de sécurité absent de .github/sonar-accept.txt,
+      # ou une couverture des tests JVM sous SONAR_COVERAGE_MIN. Rapport dans le résumé du run.
+      - name: SonarQube
+        env:
+          SONAR_HOST_URL: http://127.0.0.1:9000
+          SONAR_COVERAGE_MIN: "80"
+        run: |
+          token=$(.github/scripts/sonar_server.sh)
+          echo "::add-mask::$token"
+          export SONAR_TOKEN="$token"
+          ./gradlew --no-daemon sonar -Dsonar.qualitygate.wait=true
+          python3 .github/scripts/sonar_report.py sonarqube.md
+
+      - name: Résumé SonarQube
+        if: always()
+        run: if [ -f sonarqube.md ]; then cat sonarqube.md >> "$GITHUB_STEP_SUMMARY"; fi
 
       - name: APK
         run: ./gradlew --no-daemon assembleDebug assembleRelease
@@ -79,6 +90,7 @@ jobs:
         with:
           name: rapports
           path: |
+            sonarqube.md
             app/build/reports/
             app/build/test-results/
 

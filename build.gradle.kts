@@ -17,18 +17,23 @@ plugins {
     alias(libs.plugins.sonarqube)
 }
 
-// Analyse SonarQube Cloud (gratuite pour un dépôt public). Lancée par la CI à chaque push : ./gradlew sonar
+// SonarQube Community tourne sur le runner GitHub le temps de l'analyse (.github/scripts/sonar_server.sh) :
+// ni compte ni jeton à garder, l'adresse et le jeton jetable viennent de l'environnement de la CI.
 sonar {
     properties {
-        property("sonar.projectKey", "Momo-ELb_lumen-tv")
-        property("sonar.organization", "momo-elb")
-        property("sonar.host.url", "https://sonarcloud.io")
+        property("sonar.projectKey", "lumen-tv")
         property("sonar.projectName", "Lumen TV")
         property("sonar.sourceEncoding", "UTF-8")
-        property(
-            "sonar.coverage.jacoco.xmlReportPaths",
-            "app/build/reports/coverage/test/debug/report.xml",
-        )
-        property("sonar.androidLint.reportPaths", "app/build/reports/lint-results-debug.xml")
+    }
+}
+project(":app") {
+    sonar {
+        setAndroidVariant("debug")
+        properties {
+            property("sonar.coverage.jacoco.xmlReportPaths", "build/reports/coverage/test/debug/report.xml")
+            property("sonar.androidLint.reportPaths", "build/reports/lint-results-debug.xml")
+            // Le même texte dans plusieurs langues n'est pas du code dupliqué.
+            property("sonar.cpd.exclusions", "**/res/values*/**,**/assets/**")
+        }
     }
 }

@@ -70,7 +70,8 @@ chaque version ; résultats dans `docs/RESULTATS_TESTS.md`.
 ./gradlew testDebugUnitTest             # unitaires + spécification (spec/) + intégration Robolectric (integration/)
 ./gradlew createDebugUnitTestCoverageReport   # couverture (lue par SonarQube)
 ./gradlew connectedDebugAndroidTest     # end-to-end (androidTest/e2e) sur un émulateur Android TV
-./gradlew lintDebug sonar               # lint + SonarQube (SONAR_TOKEN dans l'environnement)
+export SONAR_HOST_URL=http://127.0.0.1:9000 SONAR_TOKEN=$(.github/scripts/sonar_server.sh)   # SonarQube local (Docker)
+./gradlew lintDebug createDebugUnitTestCoverageReport sonar && python3 .github/scripts/sonar_report.py sonarqube.md
 ```
 
 Tests : `src/test/.../model`, `remap`, `data` = unitaires · `spec/` = spécifications (Étant donné / Quand / Alors) ·
@@ -104,14 +105,20 @@ Sony ne laisse pas choisir le launcher. Trois options :
 ### GitHub Actions
 
 Dépôt `Momo-ELb/lumen-tv` (public), branche `main`. `.github/workflows/build.yml`, à chaque push et pull request :
-lint, tests JVM, couverture, SonarQube Cloud (si `SONAR_TOKEN`), APK debug + release. Sur `main` : tests
+lint, tests JVM, couverture, SonarQube, APK debug + release. Sur `main` : tests
 end-to-end sur un émulateur Android TV, puis release `vX.Y.Z-buildN` avec `lumen-tv-vX.Y.Z.apk`.
 Pour sortir une version : augmenter `versionCode` / `versionName`, commit, push. Dependabot propose chaque semaine
 les mises à jour des dépendances et des actions.
 
 Secrets du dépôt (Settings → Secrets and variables → Actions), tous facultatifs :
-`LUMEN_KEYSTORE_BASE64` + `LUMEN_KEYSTORE_PASSWORD` (clé de signature), `SONAR_TOKEN` (SonarQube Cloud,
-organisation `momo-elb`, projet `Momo-ELb_lumen-tv`), `GOOGLE_SERVICES_JSON` (contenu de `google-services.json`).
+`LUMEN_KEYSTORE_BASE64` + `LUMEN_KEYSTORE_PASSWORD` (clé de signature), `GOOGLE_SERVICES_JSON` (contenu de
+`google-services.json`). Les deux sont en place.
+
+SonarQube : comme les autres projets, un SonarQube Community jetable démarre sur le runner
+(`.github/scripts/sonar_server.sh`, image épinglée) : ni compte, ni jeton, rien n'est envoyé ailleurs.
+`.github/scripts/sonar_report.py` juge tout le code et fait échouer la CI pour tout bug, vulnérabilité ou point de
+sécurité absent de `.github/sonar-accept.txt` (« règle fichier # raison »), ou une couverture JVM sous
+`SONAR_COVERAGE_MIN`. Rapport dans le résumé du run et l'artefact `rapports`.
 
 ### Signature
 

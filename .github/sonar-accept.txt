@@ -1,0 +1,2 @@
+# Points SonarQube examinés et acceptés : « règle fichier # raison » (lu par .github/scripts/sonar_report.py).
+# Tout autre bug, vulnérabilité ou point de sécurité fait échouer la CI.
