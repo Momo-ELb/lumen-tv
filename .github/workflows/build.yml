@@ -52,6 +52,20 @@ jobs:
       - name: Lint, tests et couverture
         run: ./gradlew --no-daemon lintDebug testDebugUnitTest createDebugUnitTestCoverageReport
 
+      - name: Détail des erreurs de lint
+        if: failure()
+        run: |
+          for f in $(find app/build -name 'lint-results*.xml'); do
+            python3 - "$f" <<'PY'
+          import sys, xml.etree.ElementTree as ET
+          for i in ET.parse(sys.argv[1]).getroot().iter("issue"):
+              if i.get("severity") in ("Error", "Fatal"):
+                  loc = i.find("location")
+                  where = f'{loc.get("file")}:{loc.get("line")}' if loc is not None else "?"
+                  print(f'::error::{i.get("id")} {where} {i.get("message")}')
+          PY
+          done
+
       - name: Analyse SonarQube Cloud
         if: env.SONAR_TOKEN != ''
         run: ./gradlew --no-daemon sonar

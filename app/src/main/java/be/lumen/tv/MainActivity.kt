@@ -45,9 +45,9 @@ class MainActivity : ComponentActivity() {
     }
 
     /** Toute touche de la télécommande relance le délai d'atténuation OLED. */
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (event.action == KeyEvent.ACTION_DOWN) viewModel.onUserInteraction()
-        return super.dispatchKeyEvent(event)
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        viewModel.onUserInteraction()
     }
 
     /** Chiffres de la télécommande : code PIN si affiché, sinon 1–4 = HDMI 1–4 depuis l'accueil. */
