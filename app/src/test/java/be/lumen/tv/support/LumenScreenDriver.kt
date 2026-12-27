@@ -39,12 +39,14 @@ class LumenScreenDriver(
 
     /** Accueil, sans fenêtre ouverte, avec exactement ces réglages. */
     fun reset(state: AppSettings) {
+        val started = System.currentTimeMillis()
         vm.stopLearning()
         vm.goHome()
         val marker = "reset-${++resets}"
         runBlocking { settingsRepo().update { state.copy(rotationLastDay = marker) } }
         compose.waitUntil(TIMEOUT) { vm.settings.value.rotationLastDay == marker }
         compose.waitForIdle()
+        if (resets <= 3) println("reset n°$resets en ${System.currentTimeMillis() - started} ms")
     }
 
     fun waitFor(condition: () -> Boolean) {
@@ -74,6 +76,7 @@ class LumenScreenDriver(
     fun pressEverything(scope: String, state: AppSettings, long: Boolean = false, open: () -> Unit): Int {
         val matcher: SemanticsMatcher = (if (long) SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick) else hasClickAction()) and hasAnyAncestor(hasTestTag(scope))
         val action = if (long) SemanticsActions.OnLongClick else SemanticsActions.OnClick
+        val started = System.currentTimeMillis()
         var index = 0
         while (index < MAX_BUTTONS) {
             reset(state)
@@ -86,6 +89,7 @@ class LumenScreenDriver(
             index++
         }
         assertTrue("Aucun bouton trouvé dans $scope", index > 0)
+        println("pressEverything($scope, long=$long) : $index boutons en ${System.currentTimeMillis() - started} ms")
         return index
     }
 

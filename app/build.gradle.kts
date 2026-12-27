@@ -120,7 +120,9 @@ tasks.withType<Test>().configureEach {
         excludes = listOf("jdk.internal.*")
     }
     testLogging {
-        events("failed")
+        // Chaque test et sa durée dans le log de la CI : un test lent ou bloqué se voit tout de suite.
+        events("started", "passed", "skipped", "failed")
+        showStandardStreams = true
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
     }
 }
