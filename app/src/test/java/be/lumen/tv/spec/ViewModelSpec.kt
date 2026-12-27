@@ -39,7 +39,6 @@ import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.robolectric.Shadows.shadowOf
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URI
@@ -131,8 +130,7 @@ class ViewModelSpec {
     @Test
     fun une_image_de_la_tv_est_copiee_pour_la_tuile() {
         val source = Fixtures.image(File(app.cacheDir, "usb"), "console.png")
-        val uri = Uri.parse("content://media/external/images/media/42")
-        shadowOf(app.contentResolver).registerInputStream(uri, source.inputStream())
+        val uri = Uri.fromFile(source)
         var result: String? = "pas encore"
         vm.importTileImage(uri) { result = it }
         waitFor { result != "pas encore" }

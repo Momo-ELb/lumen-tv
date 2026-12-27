@@ -18,7 +18,9 @@ import be.lumen.tv.MainViewModel
 import be.lumen.tv.data.SettingsRepository
 import be.lumen.tv.model.AppSettings
 import be.lumen.tv.model.TvApp
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import org.junit.Assert.assertTrue
 
 /**
@@ -43,8 +45,11 @@ class LumenScreenDriver(
         vm.stopLearning()
         vm.goHome()
         val marker = "reset-${++resets}"
-        runBlocking { settingsRepo().update { state.copy(rotationLastDay = marker) } }
-        compose.waitUntil(TIMEOUT) { vm.settings.value.rotationLastDay == marker }
+        // Surtout pas de runBlocking ici : DataStore exécute la transformation d'un appel en cours sur le
+        // dispatcher de son appelant ; si le ViewModel vient d'écrire depuis le thread principal et que ce thread
+        // attend, les deux écritures s'attendent l'une l'autre. waitUntil fait tourner le thread principal.
+        val write = CoroutineScope(Dispatchers.IO).launch { settingsRepo().update { state.copy(rotationLastDay = marker) } }
+        compose.waitUntil(TIMEOUT) { write.isCompleted && vm.settings.value.rotationLastDay == marker }
         compose.waitForIdle()
         if (resets <= 3) println("reset n°$resets en ${System.currentTimeMillis() - started} ms")
     }
