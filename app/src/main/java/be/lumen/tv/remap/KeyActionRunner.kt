@@ -49,7 +49,7 @@ class KeyActionRunner(
                 if (input == null) toast("HDMI ${action.port} introuvable") else switchTo(input, settings)
             }
             is KeyAction.OpenApp -> when {
-                settings.kidsMode && action.packageName !in settings.favorites -> toast("Bloqué en mode enfants")
+                settings.kidsMode && action.packageName !in settings.kidsAllowedApps -> toast("Bloqué en mode enfants")
                 !apps.launchPackage(action.packageName) -> toast("${action.appLabel} n'est plus installée")
             }
         }

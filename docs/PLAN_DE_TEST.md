@@ -33,8 +33,8 @@ adb logcat -b crash          # doit rester vide
 
 | Élément | Attendu |
 |---|---|
-| Android Studio | Ladybug (2024.2) ou plus récent, JDK 17 (embarqué) |
-| SDK | Android 35 (compile), Build-Tools 35, Platform-Tools (adb) |
+| Android Studio | Version qui prend en charge AGP 9.5, JDK 17 ou plus |
+| SDK | Android 37 (compile), Build-Tools 36, Platform-Tools (adb) |
 | Émulateur TV « proche AG9 » | AVD *Television 1080p*, image **Android TV API 28** (x86, PC Intel/AMD). Sur Mac Apple Silicon : image **Android TV API 30 ou 31 arm64** |
 | Émulateur TV récent | AVD *Television 1080p*, **Google TV API 34** (vérifie targetSdk 34, permissions récentes) |
 | Vraie TV | Sony AG9 : Paramètres → Préférences de l'appareil → À propos → 7× sur « Build » → Options pour les développeurs → Débogage USB / réseau |
@@ -51,10 +51,11 @@ adb connect <ip-de-la-tv>:5555                # vraie TV (accepter la clé sur l
 | ID | Commande | Attendu |
 |---|---|---|
 | A1 | `./gradlew :app:assembleDebug` | BUILD SUCCESSFUL. Le projet n'a **jamais** été compilé : corriger toutes les erreurs (voir §5, risques connus) |
-| A2 | `./gradlew :app:testDebugUnitTest` | Tous les tests passent : `ModelsTest`, `KeyNamesTest`, `PhotoUploadServerTest` |
+| A2 | `./gradlew :app:testDebugUnitTest` | Tous les tests passent : unitaires (`ModelsTest`, `HomeLayoutTest`, `KeyNamesTest`, `PhotoUploadServerTest`), spécifications (`KidsModePinSpec`, `HomeLayoutSpec`), intégration (`SettingsRepositoryIntegrationTest`), langues (`TranslationsSpecTest`) |
+| A2b | `./gradlew connectedDebugAndroidTest` (émulateur TV allumé) | `HomeEndToEndTest` passe |
 | A3 | `./gradlew :app:lintDebug` | Aucune erreur (les warnings sont notés, pas forcément corrigés) |
-| A4 | `$ANDROID_HOME/build-tools/35.0.0/apksigner verify --print-certs app/build/outputs/apk/debug/app-debug.apk` | Signataire « CN=Lumen TV », SHA-1 `C5:59:59:01:2E:6C:92:72:54:F7:0F:43:B0:B4:8C:BB:BE:DA:CC:A9` |
-| A5 | `aapt2 dump badging app/build/outputs/apk/debug/app-debug.apk \| grep -E "package\|leanback\|sdkVersion"` | `be.lumen.tv`, versionName 0.3.2, `android.software.leanback` requis, minSdk 26 |
+| A4 | `apksigner verify --print-certs app/build/outputs/apk/debug/app-debug.apk` (clé fournie dans `local.properties`) | Signataire « CN=Lumen TV », SHA-1 `C5:59:59:01:2E:6C:92:72:54:F7:0F:43:B0:B4:8C:BB:BE:DA:CC:A9` |
+| A5 | `aapt2 dump badging app/build/outputs/apk/debug/app-debug.apk \| grep -E "package\|leanback\|sdkVersion\|locales"` | `be.lumen.tv`, versionName 0.4.0, `android.software.leanback` requis, minSdk 26, langues en / fr / nl |
 | A6 | Vérifier les 10 URL de `app/src/main/assets/wallpapers.json` (`curl -sI <url> \| head -1`) | `HTTP/2 200` partout. Sinon remplacer l'ID Pexels par une photo équivalente (nature/animal, paysage 16:9) |
 
 ---
@@ -97,13 +98,22 @@ qu'une vraie télécommande : `adb emu event send EV_KEY:KEY_HOMEPAGE:1 EV_KEY:K
 | B2.8 | « Initiales » puis Enregistrer ; attendre 10 min puis assigner une autre entrée | Retour aux initiales + couleur ; l'ancienne image est supprimée de `files/tile_images` (`adb shell run-as be.lumen.tv ls files/tile_images`) |
 | B2.9 | Image non 16:9 (carrée, portrait) | Recadrée au centre, sans déformation ; badge lisible |
 
-### B3 — Apps
+### B3 — Apps, Dock, rangées et dossiers (v0.4)
 | ID | Étapes | Attendu |
 |---|---|---|
-| B3.1 | Rangée Apps | Apps installées (bannières TV si dispo, sinon icône + nom) ; tuile « Toutes les apps » |
-| B3.2 | OK sur une app | L'app s'ouvre ; Home système / retour → Lumen TV revient sans crash |
-| B3.3 | Appui long sur une app → menu | Ouvrir / Ajouter aux favoris / Infos / Fermer ; le focus reste dans le menu |
-| B3.4 | Ajouter 3 favoris, puis « Déplacer vers la gauche/droite » | La rangée de l'accueil n'affiche que les favoris, dans l'ordre choisi |
+| B3.1 | Premier lancement après une v0.3 avec favoris | Les anciens favoris sont dans le Dock ; rangées Sources et Widgets présentes |
+| B3.2 | OK sur une app du Dock | L'app s'ouvre ; au retour, le widget « Dernière app » l'affiche |
+| B3.3 | Appui long sur une app → menu | Ouvrir, Dock, rangée, dossier, déplacer, renommer, apparence, masquer, verrouiller, infos, désinstaller, fermer ; focus enfermé ; Retour depuis une sous-page revient au menu |
+| B3.4 | « + » du Dock → cocher 3 apps → Terminé | Elles apparaissent dans le Dock, dans l'ordre de sélection ; « Déplacer » les réordonne |
+| B3.4b | Modifier l'accueil → Rangée d'apps → choisir des apps → disposition Projecteur, Grille, Vedette | La rangée change de forme ; « Grande tuile » double une tuile en mode En ligne |
+| B3.4c | Appui long sur une rangée dans Modifier l'accueil → Haut / Bas → OK | La rangée change de place sur l'accueil |
+| B3.4d | Menu d'app → Mettre dans un dossier → Nouveau dossier → nommer | Le dossier prend la place de l'app ; OK l'ouvre ; Dissoudre remet les apps |
+| B3.4e | Menu d'app → Image, forme et couleur → image du téléphone, Squircle, nom jaune → Enregistrer | La tuile change partout (Dock, rangées, Toutes les apps) |
+| B3.4f | Menu d'app → Verrouiller par code (code créé si besoin) → OK sur l'app | Le code est demandé ; même chose pour une entrée HDMI verrouillée dans Assigner |
+| B3.4g | Menu d'app → Masquer | L'app disparaît de l'accueil et de « Toutes » ; elle est dans « Apps masquées » ; Afficher à nouveau la remet |
+| B3.4h | Toutes les apps → catégories auto, Nouvelle catégorie → choisir les apps | Comptes justes ; la catégorie perso garde ses apps après redémarrage |
+| B3.4i | Modifier l'accueil → Taille du contenu Très grand | Toute l'interface grossit ; rien ne déborde à l'écran |
+| B3.4j | TV en néerlandais puis en anglais | Accueil, Dock, menus et Modifier l'accueil changent de langue |
 | B3.5 | Réglages rapides → « Afficher aussi les apps non TV » ON/OFF | Les apps sans bannière TV apparaissent / disparaissent |
 | B3.6 | Réglages rapides → « Bannières des apps » OFF | Tuiles sobres icône + nom |
 
@@ -239,7 +249,9 @@ adb shell dumpsys tv_input | grep -iE "TvInputInfo|hdmi|parent"   # référence 
 - **Compose for TV 1.0.0** : signatures de `Surface(onClick, onLongClick, …)`, `ClickableSurfaceDefaults.shape/colors/scale/border/glow`,
   `Border(border, inset, shape)`, `Glow(elevationColor, elevation)` dans `ui/components/Components.kt`.
 - `LifecycleResumeEffect` (`androidx.lifecycle:lifecycle-runtime-compose:2.8.7`) dans `DecorationScreen`.
-- `focusProperties { exit = … }` (API expérimentale, `@OptIn(ExperimentalComposeUiApi::class)` déjà posé).
+- `focusProperties { onExit = { cancelFocusChange() } }` (nouvelle API de focus, Compose 1.8+).
+- AGP 9 built-in Kotlin : bloc `kotlin { compilerOptions { … } }`, plugin KSP + Hilt, `generateLocaleConfig`.
+- `FlowRow` (`@file:OptIn(ExperimentalLayoutApi::class)`) dans `EditHomeScreen`.
 - NanoHTTPD 2.3.1 : `Response.Status`, `newFixedLengthResponse`, `session.parameters`.
 - `ComponentActivity.onNewIntent(intent: Intent)` (signature non nullable avec activity 1.9).
 - `AccessibilityService.onKeyEvent` : appelé sur le thread principal ; vérifier qu'aucune action longue n'y bloque.

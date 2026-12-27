@@ -6,6 +6,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import be.lumen.tv.MainViewModel
 import be.lumen.tv.PinMode
 import be.lumen.tv.data.AppsRepository
+import be.lumen.tv.data.DeviceStatusRepository
 import be.lumen.tv.data.InputsRepository
 import be.lumen.tv.data.SettingsRepository
 import be.lumen.tv.data.WallpaperRepository
@@ -48,7 +49,7 @@ class KidsModePinSpec {
         app = ApplicationProvider.getApplicationContext()
         settings = SettingsRepository(app)
         runBlocking { settings.update { AppSettings() } }
-        vm = MainViewModel(app, settings, InputsRepository(app), AppsRepository(app), WallpaperRepository(app), WeatherRepository())
+        vm = MainViewModel(app, settings, InputsRepository(app), AppsRepository(app), WallpaperRepository(app), WeatherRepository(), DeviceStatusRepository(app))
     }
 
     @After

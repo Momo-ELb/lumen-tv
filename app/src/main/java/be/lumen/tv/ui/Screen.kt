@@ -8,4 +8,5 @@ sealed class Screen {
     object Decoration : Screen()
     object Settings : Screen()
     object Remap : Screen()
+    object EditHome : Screen()
 }

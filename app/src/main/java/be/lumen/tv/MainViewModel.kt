@@ -10,12 +10,27 @@ import android.view.KeyEvent
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import be.lumen.tv.data.AppsRepository
+import be.lumen.tv.data.DeviceStatusRepository
+import be.lumen.tv.data.NetworkKind
+import be.lumen.tv.data.SystemStats
 import be.lumen.tv.data.InputsRepository
 import be.lumen.tv.data.SettingsRepository
 import be.lumen.tv.data.WallpaperRepository
 import be.lumen.tv.data.WeatherRepository
 import be.lumen.tv.data.upload.PhotoUploadServer
+import be.lumen.tv.model.AppCustom
 import be.lumen.tv.model.AppSettings
+import be.lumen.tv.model.DockConfig
+import be.lumen.tv.model.HomeContainer
+import be.lumen.tv.model.HomeItem
+import be.lumen.tv.model.HomeLayout
+import be.lumen.tv.model.HomeRow
+import be.lumen.tv.model.RowArrangement
+import be.lumen.tv.model.RowKind
+import be.lumen.tv.model.StatusCapsule
+import be.lumen.tv.model.UiScale
+import be.lumen.tv.model.UserCategory
+import be.lumen.tv.model.WidgetKind
 import be.lumen.tv.model.BuiltInWallpaper
 import be.lumen.tv.model.HdmiInput
 import be.lumen.tv.model.InputAssignment
@@ -27,6 +42,10 @@ import be.lumen.tv.model.WallpaperRotation
 import be.lumen.tv.model.Weather
 import be.lumen.tv.remap.KeyNames
 import be.lumen.tv.remap.KeyRemapBridge
+import be.lumen.tv.ui.AppMenuPage
+import be.lumen.tv.ui.AppMenuState
+import be.lumen.tv.ui.AppPickerTarget
+import be.lumen.tv.ui.RenameRequest
 import be.lumen.tv.ui.Screen
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
@@ -43,6 +62,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.time.LocalDate
+import java.util.UUID
 import javax.inject.Inject
 
 /** État de l'envoi de photos depuis le téléphone (serveur local). */
@@ -84,7 +104,10 @@ class MainViewModel @Inject constructor(
     private val appsRepo: AppsRepository,
     private val wallpaperRepo: WallpaperRepository,
     private val weatherRepo: WeatherRepository,
+    private val deviceStatus: DeviceStatusRepository,
 ) : AndroidViewModel(app) {
+
+    private fun str(id: Int, vararg args: Any): String = getApplication<Application>().getString(id, *args)
 
     val settings: StateFlow<AppSettings> = settingsRepo.settings
         .stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
@@ -121,8 +144,26 @@ class MainViewModel @Inject constructor(
     private val _pin = MutableStateFlow<PinRequest?>(null)
     val pin: StateFlow<PinRequest?> = _pin
 
-    private val _appMenu = MutableStateFlow<TvApp?>(null)
-    val appMenu: StateFlow<TvApp?> = _appMenu
+    private val _appMenu = MutableStateFlow<AppMenuState?>(null)
+    val appMenu: StateFlow<AppMenuState?> = _appMenu
+
+    private val _folder = MutableStateFlow<String?>(null)
+    val openFolder: StateFlow<String?> = _folder
+
+    private val _picker = MutableStateFlow<AppPickerTarget?>(null)
+    val picker: StateFlow<AppPickerTarget?> = _picker
+
+    private val _rename = MutableStateFlow<RenameRequest?>(null)
+    val rename: StateFlow<RenameRequest?> = _rename
+
+    private val _appearance = MutableStateFlow<TvApp?>(null)
+    val appearance: StateFlow<TvApp?> = _appearance
+
+    /** Plus de 30 s sans toucher la télécommande : le Dock peut s'estomper. */
+    private val _resting = MutableStateFlow(false)
+    val resting: StateFlow<Boolean> = _resting
+
+    val network: StateFlow<NetworkKind> = deviceStatus.network
 
     private val _weather = MutableStateFlow<Weather?>(null)
     val weather: StateFlow<Weather?> = _weather
@@ -163,6 +204,7 @@ class MainViewModel @Inject constructor(
                 delay(10_000)
                 val idleFor = SystemClock.elapsedRealtime() - lastInteraction
                 _idle.value = settings.value.oledProtection && idleFor > IDLE_DIM_MS
+                _resting.value = idleFor > REST_MS
             }
         }
         // Météo : première lecture puis toutes les 30 minutes.
@@ -181,7 +223,7 @@ class MainViewModel @Inject constructor(
     fun navigate(screen: Screen) {
         val s = settings.value
         if (screen != Screen.Home && s.kidsMode && s.kidsPin.isNotBlank()) {
-            askPin("Code parental", PinMode.VERIFY) { _screen.value = screen }
+            askPin(str(R.string.pin_title_parental), PinMode.VERIFY) { _screen.value = screen }
         } else {
             _screen.value = screen
         }
@@ -196,8 +238,24 @@ class MainViewModel @Inject constructor(
             cancelPin()
             return true
         }
-        if (_appMenu.value != null) {
-            closeAppMenu()
+        if (_rename.value != null) {
+            cancelRename()
+            return true
+        }
+        if (_picker.value != null) {
+            closePicker()
+            return true
+        }
+        if (_appearance.value != null) {
+            closeAppearance()
+            return true
+        }
+        _appMenu.value?.let { menu ->
+            if (menu.page != AppMenuPage.MAIN) _appMenu.value = menu.copy(page = AppMenuPage.MAIN) else closeAppMenu()
+            return true
+        }
+        if (_folder.value != null) {
+            closeFolder()
             return true
         }
         if (_screen.value == Screen.Home) return false
@@ -206,13 +264,19 @@ class MainViewModel @Inject constructor(
     }
 
     val isHome: Boolean get() = _screen.value == Screen.Home
-    val hasOverlay: Boolean get() = _pin.value != null || _appMenu.value != null || _learning.value != null
+    val hasOverlay: Boolean
+        get() = _pin.value != null || _appMenu.value != null || _learning.value != null || _folder.value != null ||
+            _picker.value != null || _rename.value != null || _appearance.value != null
 
     /** Retour à l'accueil (bouton Home), en fermant les fenêtres superposées. */
     fun goHome() {
         if (_learning.value != null) return
         _pin.value = null
         _appMenu.value = null
+        _folder.value = null
+        _picker.value = null
+        _rename.value = null
+        _appearance.value = null
         _screen.value = Screen.Home
     }
 
@@ -233,6 +297,7 @@ class MainViewModel @Inject constructor(
     fun onUserInteraction() {
         lastInteraction = SystemClock.elapsedRealtime()
         if (_idle.value) _idle.value = false
+        if (_resting.value) _resting.value = false
     }
 
     fun consumeMessage() {
@@ -253,9 +318,21 @@ class MainViewModel @Inject constructor(
         refreshWeather(force = false)
     }
 
+    /** Bascule sur une entrée HDMI ; une entrée verrouillée demande le code parental. */
     fun switchTo(input: HdmiInput) {
-        if (!inputsRepo.switchTo(input)) {
-            toast(if (input.isDemo) "Mode démo : aucune entrée HDMI réelle détectée" else "Impossible de basculer sur ${input.portLabel}")
+        val s = settings.value
+        if (input.inputId in s.lockedInputs && s.kidsPin.isNotBlank()) {
+            askPin(str(R.string.pin_title_parental), PinMode.VERIFY) { doSwitch(input) }
+        } else {
+            doSwitch(input)
+        }
+    }
+
+    private fun doSwitch(input: HdmiInput) {
+        if (inputsRepo.switchTo(input)) {
+            update { it.copy(lastInput = input.inputId) }
+        } else {
+            toast(if (input.isDemo) str(R.string.toast_demo_input) else str(R.string.toast_switch_failed, input.portLabel))
         }
     }
 
@@ -270,12 +347,7 @@ class MainViewModel @Inject constructor(
                 if (assignment == null) map.remove(inputId) else map[inputId] = assignment
                 s.copy(assignments = map)
             }
-            // Les images de tuile qui ne servent plus à aucune entrée sont supprimées.
-            val keep = settingsRepo.settings.first().assignments.values
-                .map { it.imagePath }
-                .filter { it.isNotBlank() }
-                .toSet()
-            withContext(Dispatchers.IO) { wallpaperRepo.cleanupTileImages(keep) }
+            cleanupTileImages()
         }
     }
 
@@ -291,7 +363,7 @@ class MainViewModel @Inject constructor(
     fun importTileImage(uri: Uri, onDone: (String?) -> Unit) {
         viewModelScope.launch {
             val path = withContext(Dispatchers.IO) { wallpaperRepo.importTileImage(uri) }
-            if (path == null) toast("Image illisible") else _tileImagesVersion.value++
+            if (path == null) toast(str(R.string.toast_image_unreadable)) else _tileImagesVersion.value++
             onDone(path)
         }
     }
@@ -304,48 +376,295 @@ class MainViewModel @Inject constructor(
         }
     }
 
+    /** Ouvre une app ; une app verrouillée demande le code parental. */
     fun launchApp(app: TvApp) {
-        if (!appsRepo.launch(app)) toast("Impossible d'ouvrir ${app.label}")
+        val s = settings.value
+        if (app.packageName in s.lockedApps && s.kidsPin.isNotBlank()) {
+            askPin(str(R.string.pin_title_parental), PinMode.VERIFY) { doLaunch(app) }
+        } else {
+            doLaunch(app)
+        }
     }
 
-    fun openAppMenu(app: TvApp) {
-        _appMenu.value = app
+    fun launchPackage(packageName: String) {
+        val app = _apps.value.firstOrNull { it.packageName == packageName }
+        if (app != null) launchApp(app) else toast(str(R.string.toast_not_installed, packageName))
+    }
+
+    private fun doLaunch(app: TvApp) {
+        if (appsRepo.launch(app)) {
+            update { it.copy(lastApp = app.packageName) }
+        } else {
+            toast(str(R.string.toast_open_failed, app.label))
+        }
+    }
+
+    fun openAppMenu(app: TvApp, container: HomeContainer? = null, categoryId: String? = null) {
+        _appMenu.value = AppMenuState(app, container, categoryId)
+    }
+
+    fun showAppMenuPage(page: AppMenuPage) {
+        _appMenu.value = _appMenu.value?.copy(page = page)
     }
 
     fun closeAppMenu() {
         _appMenu.value = null
     }
 
-    fun isFavorite(app: TvApp): Boolean = app.packageName in settings.value.favorites
-
-    fun toggleFavorite(packageName: String) {
-        update { s ->
-            val list = s.favorites.toMutableList()
-            if (!list.remove(packageName)) list += packageName
-            s.copy(favorites = list)
-        }
-    }
-
-    /** Déplace un favori vers la gauche (-1) ou la droite (+1). Un non-favori est d'abord ajouté. */
-    fun moveFavorite(packageName: String, delta: Int) {
-        update { s ->
-            val list = s.favorites.toMutableList()
-            if (packageName !in list) list += packageName
-            val from = list.indexOf(packageName)
-            val to = (from + delta).coerceIn(0, list.lastIndex)
-            if (from != to) {
-                list.removeAt(from)
-                list.add(to, packageName)
-            }
-            s.copy(favorites = list)
-        }
-    }
-
     fun openAppInfo(app: TvApp) {
         val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${app.packageName}"))
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         runCatching { getApplication<Application>().startActivity(intent) }
-            .onFailure { toast("Infos de l'app indisponibles") }
+            .onFailure { toast(str(R.string.toast_app_info_unavailable)) }
+    }
+
+    fun uninstall(app: TvApp) {
+        val intent = Intent(Intent.ACTION_DELETE, Uri.fromParts("package", app.packageName, null))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { getApplication<Application>().startActivity(intent) }
+            .onFailure { toast(str(R.string.toast_uninstall_failed)) }
+    }
+
+    fun systemStats(): SystemStats = deviceStatus.systemStats()
+
+    // ---- Accueil modulable : rangées, Dock, dossiers (v0.4) ------------------------------
+
+    private fun updateLayout(block: (HomeLayout) -> HomeLayout) = update { it.copy(homeLayout = block(it.homeLayout)) }
+
+    private fun newId(prefix: String): String = prefix + "_" + UUID.randomUUID().toString().take(8)
+
+    fun addTo(container: HomeContainer, packageName: String) = updateLayout { it.add(container, HomeItem.App(packageName)) }
+
+    fun removeFrom(container: HomeContainer, item: HomeItem) = updateLayout { it.remove(container, item) }
+
+    fun moveIn(container: HomeContainer, item: HomeItem, delta: Int) = updateLayout { it.move(container, item, delta) }
+
+    fun toggleBigTile(rowId: String, packageName: String) = updateLayout { it.toggleBig(rowId, packageName) }
+
+    /** Crée une rangée d'apps et ouvre tout de suite le choix des apps. Renvoie son identifiant. */
+    fun createAppsRow(): String {
+        val id = newId("row")
+        updateLayout { it.addRow(HomeRow(id, RowKind.APPS, title = str(R.string.edit_new_row_name))) }
+        _picker.value = AppPickerTarget.Container(HomeContainer.Row(id))
+        return id
+    }
+
+    /** « Ajouter à une rangée → Nouvelle rangée » : la rangée naît avec l'app, puis on la nomme. */
+    fun newRowWith(app: TvApp) {
+        val id = newId("row")
+        updateLayout { it.addRow(HomeRow(id, RowKind.APPS, title = str(R.string.edit_new_row_name), items = listOf(HomeItem.App(app.packageName)))) }
+        closeAppMenu()
+        renameRow(id)
+    }
+
+    fun createWidgetsRow(): String {
+        val id = newId("widgets")
+        updateLayout { it.addRow(HomeRow(id, RowKind.WIDGETS, items = WidgetKind.entries.map { k -> HomeItem.Widget(k) })) }
+        return id
+    }
+
+    fun deleteRow(id: String) = updateLayout { it.deleteRow(id) }
+
+    fun moveRow(id: String, delta: Int) = updateLayout { it.moveRow(id, delta) }
+
+    fun setArrangement(id: String, arrangement: RowArrangement) =
+        updateLayout { it.updateRow(id) { r -> r.copy(arrangement = arrangement) } }
+
+    fun setRowHiddenInKids(id: String, hidden: Boolean) =
+        updateLayout { it.updateRow(id) { r -> r.copy(hideInKids = hidden) } }
+
+    fun toggleWidget(rowId: String, kind: WidgetKind) = updateLayout { layout ->
+        val item = HomeItem.Widget(kind)
+        val row = layout.row(rowId) ?: return@updateLayout layout
+        if (item in row.items) layout.remove(HomeContainer.Row(rowId), item) else layout.add(HomeContainer.Row(rowId), item)
+    }
+
+    fun renameRow(id: String) {
+        val row = settings.value.homeLayout.row(id) ?: return
+        _rename.value = RenameRequest(str(R.string.rename_row), row.title, allowReset = false) { name ->
+            if (!name.isNullOrBlank()) updateLayout { it.updateRow(id) { r -> r.copy(title = name.trim()) } }
+        }
+    }
+
+    fun setDock(block: (DockConfig) -> DockConfig) = updateLayout { it.copy(dock = block(it.dock)) }
+
+    fun setUiScale(scale: UiScale) = updateLayout { it.copy(uiScale = scale) }
+
+    fun setCapsule(block: (StatusCapsule) -> StatusCapsule) = updateLayout { it.copy(capsule = block(it.capsule)) }
+
+    fun openFolder(id: String) {
+        _folder.value = id
+    }
+
+    fun closeFolder() {
+        _folder.value = null
+    }
+
+    /** Nouveau dossier qui prend la place de l'app, puis saisie de son nom. */
+    fun newFolderWith(app: TvApp, container: HomeContainer?) {
+        val id = newId("folder")
+        val name = str(R.string.folder_default_name)
+        updateLayout { layout ->
+            val source = container ?: HomeContainer.Dock
+            val cleaned = if (container is HomeContainer.Folder) layout.remove(container, HomeItem.App(app.packageName)) else layout
+            cleaned.createFolder(id, name, source, app.packageName)
+        }
+        closeAppMenu()
+        renameFolder(id)
+    }
+
+    /** Range l'app dans un dossier existant (et la retire de l'endroit d'où elle vient). */
+    fun putInFolder(folderId: String, app: TvApp, container: HomeContainer?) {
+        val item = HomeItem.App(app.packageName)
+        updateLayout { layout ->
+            val cleaned = if (container != null) layout.remove(container, item) else layout
+            cleaned.add(HomeContainer.Folder(folderId), item)
+        }
+        closeAppMenu()
+    }
+
+    fun renameFolder(id: String) {
+        val folder = settings.value.homeLayout.folder(id)
+        _rename.value = RenameRequest(str(R.string.rename_folder), folder?.name ?: str(R.string.folder_default_name), allowReset = false) { name ->
+            if (!name.isNullOrBlank()) updateLayout { it.updateFolder(id) { f -> f.copy(name = name.trim()) } }
+        }
+    }
+
+    fun dissolveFolder(id: String) {
+        updateLayout { it.dissolveFolder(id) }
+        if (_folder.value == id) _folder.value = null
+    }
+
+    fun openPicker(target: AppPickerTarget) {
+        _picker.value = target
+    }
+
+    fun closePicker() {
+        _picker.value = null
+    }
+
+    /** Sélecteur d'apps : OK ajoute l'app à la cible, ou l'en retire si elle y est déjà. */
+    fun togglePicked(target: AppPickerTarget, packageName: String) {
+        when (target) {
+            is AppPickerTarget.Container -> updateLayout { layout ->
+                val item = HomeItem.App(packageName)
+                if (layout.contains(target.container, packageName)) layout.remove(target.container, item) else layout.add(target.container, item)
+            }
+            is AppPickerTarget.Category -> update { s ->
+                s.copy(userCategories = s.userCategories.map { c ->
+                    if (c.id != target.id) c else if (packageName in c.apps) c.copy(apps = c.apps - packageName) else c.copy(apps = c.apps + packageName)
+                })
+            }
+        }
+    }
+
+    // ---- Personnalisation, masquage et verrous des apps ----------------------------------
+
+    private fun updateCustom(packageName: String, block: (AppCustom) -> AppCustom) = update { s ->
+        val custom = block(s.custom(packageName))
+        s.copy(appCustom = if (custom.isEmpty) s.appCustom - packageName else s.appCustom + (packageName to custom))
+    }
+
+    fun renameApp(app: TvApp) {
+        val current = settings.value.custom(app.packageName).name.ifBlank { app.label }
+        closeAppMenu()
+        _rename.value = RenameRequest(str(R.string.rename_app), current, allowReset = true) { name ->
+            val cleaned = name?.trim().orEmpty()
+            updateCustom(app.packageName) { it.copy(name = if (cleaned == app.label) "" else cleaned) }
+        }
+    }
+
+    fun submitRename(value: String?) {
+        val request = _rename.value ?: return
+        _rename.value = null
+        request.onDone(value)
+    }
+
+    fun cancelRename() {
+        _rename.value = null
+    }
+
+    fun openAppearance(app: TvApp) {
+        closeAppMenu()
+        _appearance.value = app
+    }
+
+    fun closeAppearance() {
+        _appearance.value = null
+    }
+
+    fun saveAppearance(packageName: String, custom: AppCustom) {
+        viewModelScope.launch {
+            settingsRepo.update { s ->
+                s.copy(appCustom = if (custom.isEmpty) s.appCustom - packageName else s.appCustom + (packageName to custom))
+            }
+            cleanupTileImages()
+        }
+        _appearance.value = null
+    }
+
+    private suspend fun cleanupTileImages() {
+        val keep = settingsRepo.settings.first().usedTileImages
+        withContext(Dispatchers.IO) { wallpaperRepo.cleanupTileImages(keep) }
+    }
+
+    fun toggleHidden(app: TvApp) {
+        val hidden = app.packageName in settings.value.hiddenApps
+        update { s -> s.copy(hiddenApps = if (hidden) s.hiddenApps - app.packageName else s.hiddenApps + app.packageName) }
+        closeAppMenu()
+        if (!hidden) toast(str(R.string.toast_hidden, settings.value.custom(app.packageName).name.ifBlank { app.label }))
+    }
+
+    /** Verrouiller ne demande que de créer un code s'il n'existe pas ; déverrouiller demande le code. */
+    fun toggleAppLock(app: TvApp) {
+        closeAppMenu()
+        toggleLock(app.packageName in settings.value.lockedApps) { locked ->
+            update { s -> s.copy(lockedApps = if (locked) s.lockedApps + app.packageName else s.lockedApps - app.packageName) }
+        }
+    }
+
+    fun toggleInputLock(inputId: String) {
+        toggleLock(inputId in settings.value.lockedInputs) { locked ->
+            update { s -> s.copy(lockedInputs = if (locked) s.lockedInputs + inputId else s.lockedInputs - inputId) }
+        }
+    }
+
+    private fun toggleLock(isLocked: Boolean, apply: (Boolean) -> Unit) {
+        val pin = settings.value.kidsPin
+        when {
+            isLocked && pin.isNotBlank() -> askPin(str(R.string.pin_title_parental), PinMode.VERIFY) { apply(false) }
+            isLocked -> apply(false)
+            pin.isBlank() -> askPin(str(R.string.pin_title_create), PinMode.CREATE) { apply(true) }
+            else -> apply(true)
+        }
+    }
+
+    // ---- Catégories perso de « Toutes les apps » -------------------------------------------
+
+    fun createCategory() {
+        _rename.value = RenameRequest(str(R.string.rename_category), "", allowReset = false) { name ->
+            if (!name.isNullOrBlank()) {
+                val id = newId("cat")
+                update { s -> s.copy(userCategories = s.userCategories + UserCategory(id, name.trim())) }
+                _picker.value = AppPickerTarget.Category(id)
+            }
+        }
+    }
+
+    fun renameCategory(id: String) {
+        val category = settings.value.userCategories.firstOrNull { it.id == id } ?: return
+        _rename.value = RenameRequest(str(R.string.rename_category), category.name, allowReset = false) { name ->
+            if (!name.isNullOrBlank()) {
+                update { s -> s.copy(userCategories = s.userCategories.map { if (it.id == id) it.copy(name = name.trim()) else it }) }
+            }
+        }
+    }
+
+    fun deleteCategory(id: String) = update { s -> s.copy(userCategories = s.userCategories.filterNot { it.id == id }) }
+
+    fun removeFromCategory(id: String, packageName: String) {
+        update { s -> s.copy(userCategories = s.userCategories.map { if (it.id == id) it.copy(apps = it.apps - packageName) else it }) }
+        closeAppMenu()
     }
 
     // ---- Réglages ----------------------------------------------------------------------
@@ -403,7 +722,7 @@ class MainViewModel @Inject constructor(
         val s = settings.value
         if (enabled) {
             if (s.kidsPin.isBlank()) {
-                askPin("Choisis un code à 4 chiffres", PinMode.CREATE) { update { it.copy(kidsMode = true) } }
+                askPin(str(R.string.pin_title_create), PinMode.CREATE) { update { it.copy(kidsMode = true) } }
             } else {
                 update { it.copy(kidsMode = true) }
             }
@@ -411,23 +730,23 @@ class MainViewModel @Inject constructor(
             if (s.kidsPin.isBlank()) {
                 update { it.copy(kidsMode = false) }
             } else {
-                askPin("Code parental", PinMode.VERIFY) { update { it.copy(kidsMode = false) } }
+                askPin(str(R.string.pin_title_parental), PinMode.VERIFY) { update { it.copy(kidsMode = false) } }
             }
         }
     }
 
     fun changePin() {
         if (settings.value.kidsPin.isBlank()) {
-            askPin("Choisis un code à 4 chiffres", PinMode.CREATE) {}
+            askPin(str(R.string.pin_title_create), PinMode.CREATE) {}
         } else {
-            askPin("Code actuel", PinMode.VERIFY) {
-                askPin("Nouveau code à 4 chiffres", PinMode.CREATE) {}
+            askPin(str(R.string.pin_title_current), PinMode.VERIFY) {
+                askPin(str(R.string.pin_title_new), PinMode.CREATE) {}
             }
         }
     }
 
     fun removePin() {
-        askPin("Code actuel", PinMode.VERIFY) { update { it.copy(kidsPin = "", kidsMode = false) } }
+        askPin(str(R.string.pin_title_current), PinMode.VERIFY) { update { it.copy(kidsPin = "", kidsMode = false) } }
     }
 
     private fun askPin(title: String, mode: PinMode, onSuccess: () -> Unit) {
@@ -443,19 +762,19 @@ class MainViewModel @Inject constructor(
             return
         }
         when (req.mode) {
-            PinMode.CREATE -> _pin.value = req.copy(mode = PinMode.CONFIRM, title = "Confirme le code", firstEntry = input, input = "", error = null)
+            PinMode.CREATE -> _pin.value = req.copy(mode = PinMode.CONFIRM, title = str(R.string.pin_title_confirm), firstEntry = input, input = "", error = null)
             PinMode.CONFIRM -> if (input == req.firstEntry) {
                 _pin.value = null
                 update { it.copy(kidsPin = input) }
                 req.onSuccess()
             } else {
-                _pin.value = req.copy(mode = PinMode.CREATE, title = "Choisis un code à 4 chiffres", firstEntry = "", input = "", error = "Les deux codes ne correspondent pas")
+                _pin.value = req.copy(mode = PinMode.CREATE, title = str(R.string.pin_title_create), firstEntry = "", input = "", error = str(R.string.pin_mismatch))
             }
             PinMode.VERIFY -> if (input == settings.value.kidsPin) {
                 _pin.value = null
                 req.onSuccess()
             } else {
-                _pin.value = req.copy(input = "", error = "Code incorrect")
+                _pin.value = req.copy(input = "", error = str(R.string.pin_wrong))
             }
         }
     }
@@ -500,12 +819,12 @@ class MainViewModel @Inject constructor(
         val mapping = KeyMapping(KeyEvent.KEYCODE_HOME, 0, short = KeyAction.LumenHome)
         upsertMapping(mapping)
         _remapSelected.value = mapping.id
-        if (!_remapServiceEnabled.value) toast("Active le service « Lumen TV – touches » pour que ce soit pris en compte")
+        if (!_remapServiceEnabled.value) toast(str(R.string.toast_enable_remap))
     }
 
     fun startLearning() {
         if (!KeyRemapBridge.connected.value) {
-            toast("Active d'abord le service « Lumen TV – touches » dans Accessibilité")
+            toast(str(R.string.toast_enable_remap_first))
             return
         }
         _learning.value = LearningState()
@@ -527,13 +846,13 @@ class MainViewModel @Inject constructor(
         val code = event.keyCode
         when {
             code == KeyEvent.KEYCODE_BACK -> stopLearning()
-            KeyNames.isReserved(code) -> _learning.value = LearningState("Les flèches et OK servent à naviguer : appuie sur une autre touche")
+            KeyNames.isReserved(code) -> _learning.value = LearningState(str(R.string.toast_learn_reserved))
             else -> {
                 stopLearning()
                 val mapping = KeyMapping(code, event.scanCode)
                 if (settings.value.keyMappings.none { it.id == mapping.id }) upsertMapping(mapping)
                 _remapSelected.value = mapping.id
-                toast("${KeyNames.label(code, event.scanCode)} : choisis maintenant son action")
+                toast(str(R.string.toast_learned, KeyNames.label(code, event.scanCode)))
             }
         }
     }
@@ -585,7 +904,7 @@ class MainViewModel @Inject constructor(
         uploadTarget = target
         val ip = PhotoUploadServer.localIpv4()
         if (ip == null) {
-            _upload.value = UploadState.Error("La TV n'est pas connectée au réseau de la maison")
+            _upload.value = UploadState.Error(str(R.string.toast_no_network))
             return
         }
         var received = 0
@@ -624,7 +943,7 @@ class MainViewModel @Inject constructor(
                 return
             }
         }
-        _upload.value = UploadState.Error("Impossible d'ouvrir l'envoi : réessaie dans un instant")
+        _upload.value = UploadState.Error(str(R.string.toast_upload_failed))
     }
 
     fun stopUploadServer() {
@@ -640,7 +959,7 @@ class MainViewModel @Inject constructor(
                 settingsRepo.update { it.copy(wallpaper = AppSettings().wallpaper) }
             }
             _uploadedVersion.value++
-            toast("Photo supprimée")
+            toast(str(R.string.toast_photo_deleted))
         }
     }
 
@@ -648,6 +967,7 @@ class MainViewModel @Inject constructor(
         const val LEARN_TIMEOUT_MS = 15_000L
         const val PIN_LENGTH = 4
         const val IDLE_DIM_MS = 2 * 60 * 1000L
+        const val REST_MS = 30 * 1000L
         const val WEATHER_REFRESH_MS = 30 * 60 * 1000L
         const val SERVER_SOCKET_TIMEOUT_MS = 30_000
     }

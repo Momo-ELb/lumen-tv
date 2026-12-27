@@ -5,7 +5,10 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.ResolveInfo
+import be.lumen.tv.model.AppCategories
+import be.lumen.tv.model.AppCategory
 import be.lumen.tv.model.TvApp
 
 /** Liste et lancement des applications installées. */
@@ -30,6 +33,7 @@ class AppsRepository @Inject constructor(@ApplicationContext private val context
                 icon = ri.loadIcon(pm),
                 banner = runCatching { ri.activityInfo.loadBanner(pm) ?: ri.activityInfo.applicationInfo.loadBanner(pm) }.getOrNull(),
                 isLeanback = true,
+                category = categoryOf(ri),
             )
         }
 
@@ -43,11 +47,18 @@ class AppsRepository @Inject constructor(@ApplicationContext private val context
                     icon = ri.loadIcon(pm),
                     banner = null,
                     isLeanback = false,
+                    category = categoryOf(ri),
                 )
             }
         }
 
         return result.values.sortedBy { it.label.lowercase() }
+    }
+
+    @Suppress("DEPRECATION") // FLAG_IS_GAME : encore déclaré par beaucoup de jeux TV
+    private fun categoryOf(ri: ResolveInfo): AppCategory {
+        val info = ri.activityInfo.applicationInfo
+        return AppCategories.of(info.packageName, info.category, isGame = info.flags and ApplicationInfo.FLAG_IS_GAME != 0)
     }
 
     private fun query(category: String): List<ResolveInfo> {

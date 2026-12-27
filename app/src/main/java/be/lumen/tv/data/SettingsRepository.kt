@@ -13,7 +13,10 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import be.lumen.tv.model.AppCustom
 import be.lumen.tv.model.AppSettings
+import be.lumen.tv.model.HomeLayout
+import be.lumen.tv.model.UserCategory
 import be.lumen.tv.model.InputAssignment
 import be.lumen.tv.model.KeyMapping
 import be.lumen.tv.model.WallpaperChoice
@@ -49,6 +52,14 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         val WEATHER_LABEL = stringPreferencesKey("weather_label")
         val KEY_MAPPINGS = stringPreferencesKey("key_mappings")
         val REMAP_ENABLED = booleanPreferencesKey("remap_enabled")
+        val HOME_LAYOUT = stringPreferencesKey("home_layout")
+        val APP_CUSTOM = stringPreferencesKey("app_custom")
+        val HIDDEN_APPS = stringPreferencesKey("hidden_apps")
+        val LOCKED_APPS = stringPreferencesKey("locked_apps")
+        val LOCKED_INPUTS = stringPreferencesKey("locked_inputs")
+        val USER_CATEGORIES = stringPreferencesKey("user_categories")
+        val LAST_APP = stringPreferencesKey("last_app")
+        val LAST_INPUT = stringPreferencesKey("last_input")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { fromPrefs(it) }
@@ -78,9 +89,26 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
                 for (i in 0 until arr.length()) keyMappings += KeyMapping.fromJson(arr.getJSONObject(i))
             }
         }
+        val favorites = p[K.FAVORITES]?.split('\n')?.filter { it.isNotBlank() } ?: emptyList()
+        // v0.3 → v0.4 : sans mise en page enregistrée, les anciens favoris deviennent le Dock.
+        val layout = p[K.HOME_LAYOUT]?.let { raw -> runCatching { HomeLayout.fromJson(JSONObject(raw)) }.getOrNull() }
+            ?: HomeLayout.default(favorites)
+        val custom = LinkedHashMap<String, AppCustom>()
+        p[K.APP_CUSTOM]?.let { raw ->
+            runCatching {
+                val o = JSONObject(raw)
+                for (key in o.keys()) custom[key] = AppCustom.fromJson(o.getJSONObject(key))
+            }
+        }
+        val categories = p[K.USER_CATEGORIES]?.let { raw ->
+            runCatching {
+                val arr = JSONArray(raw)
+                (0 until arr.length()).mapNotNull { UserCategory.fromJson(arr.getJSONObject(it)) }
+            }.getOrNull()
+        } ?: emptyList()
         return AppSettings(
             assignments = assignments,
-            favorites = p[K.FAVORITES]?.split('\n')?.filter { it.isNotBlank() } ?: emptyList(),
+            favorites = favorites,
             wallpaper = p[K.WALLPAPER]?.let { WallpaperChoice.parse(it) } ?: defaults.wallpaper,
             dimPercent = p[K.DIM] ?: defaults.dimPercent,
             blur = p[K.BLUR] ?: defaults.blur,
@@ -98,6 +126,14 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
             weatherLabel = p[K.WEATHER_LABEL] ?: "",
             keyMappings = keyMappings,
             remapEnabled = p[K.REMAP_ENABLED] ?: defaults.remapEnabled,
+            homeLayout = layout,
+            appCustom = custom,
+            hiddenApps = p[K.HIDDEN_APPS].toLineSet(),
+            lockedApps = p[K.LOCKED_APPS].toLineSet(),
+            lockedInputs = p[K.LOCKED_INPUTS].toLineSet(),
+            userCategories = categories,
+            lastApp = p[K.LAST_APP] ?: "",
+            lastInput = p[K.LAST_INPUT] ?: "",
         )
     }
 
@@ -130,5 +166,17 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         p[K.WEATHER_LABEL] = s.weatherLabel
         p[K.KEY_MAPPINGS] = JSONArray().apply { s.keyMappings.forEach { put(it.toJson()) } }.toString()
         p[K.REMAP_ENABLED] = s.remapEnabled
+        p[K.HOME_LAYOUT] = s.homeLayout.toJson().toString()
+        p[K.APP_CUSTOM] = JSONObject().apply {
+            s.appCustom.filterValues { !it.isEmpty }.forEach { (pkg, c) -> put(pkg, c.toJson()) }
+        }.toString()
+        p[K.HIDDEN_APPS] = s.hiddenApps.joinToString("\n")
+        p[K.LOCKED_APPS] = s.lockedApps.joinToString("\n")
+        p[K.LOCKED_INPUTS] = s.lockedInputs.joinToString("\n")
+        p[K.USER_CATEGORIES] = JSONArray().apply { s.userCategories.forEach { put(it.toJson()) } }.toString()
+        p[K.LAST_APP] = s.lastApp
+        p[K.LAST_INPUT] = s.lastInput
     }
+
+    private fun String?.toLineSet(): Set<String> = this?.split('\n')?.filter { it.isNotBlank() }?.toSet() ?: emptySet()
 }

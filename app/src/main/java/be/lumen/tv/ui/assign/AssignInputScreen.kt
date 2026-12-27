@@ -33,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -46,6 +47,7 @@ import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import be.lumen.tv.MainViewModel
+import be.lumen.tv.R
 import be.lumen.tv.model.DeviceType
 import be.lumen.tv.model.HdmiInput
 import be.lumen.tv.model.InputAssignment
@@ -156,7 +158,7 @@ fun AssignInputScreen(vm: MainViewModel, initialInputId: String?, onBack: () -> 
                 Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.Top) {
                     Column(Modifier.width(192.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (selectedInput != null) {
-                            SourceTile(input = selectedInput, assignment = draft, onClick = { pickingImage = true }, onLongClick = {})
+                            SourceTile(input = selectedInput, assignment = draft, locked = false, onClick = { pickingImage = true }, onLongClick = {}, width = 192.dp)
                         }
                         SectionLabel("Image de la tuile")
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -197,6 +199,15 @@ fun AssignInputScreen(vm: MainViewModel, initialInputId: String?, onBack: () -> 
                             checked = draft.hideInKids,
                             onToggle = { draft = draft.copy(hideInKids = it) },
                         )
+                        if (selectedInput != null) {
+                            // Le verrou s'applique tout de suite (il demande le code pour être retiré).
+                            ToggleRow(
+                                title = stringResource(R.string.menu_lock),
+                                subtitle = stringResource(R.string.menu_status_locked).takeIf { selectedInput.inputId in settings.lockedInputs },
+                                checked = selectedInput.inputId in settings.lockedInputs,
+                                onToggle = { vm.toggleInputLock(selectedInput.inputId) },
+                            )
+                        }
                     }
                 }
             }

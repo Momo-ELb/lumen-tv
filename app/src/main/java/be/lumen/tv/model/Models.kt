@@ -96,6 +96,7 @@ data class TvApp(
     val icon: Drawable,
     val banner: Drawable?,
     val isLeanback: Boolean,
+    val category: AppCategory = AppCategory.OTHER,
 )
 
 /** Fond d'écran choisi. Sérialisé en texte dans DataStore. */
@@ -252,4 +253,25 @@ data class AppSettings(
     val weatherLabel: String = "",
     val keyMappings: List<KeyMapping> = emptyList(),
     val remapEnabled: Boolean = true,
-)
+    val homeLayout: HomeLayout = HomeLayout.default(),
+    val appCustom: Map<String, AppCustom> = emptyMap(),
+    val hiddenApps: Set<String> = emptySet(),
+    val lockedApps: Set<String> = emptySet(),
+    val lockedInputs: Set<String> = emptySet(),
+    val userCategories: List<UserCategory> = emptyList(),
+    /** Dernière app ouverte depuis Lumen (widget « Dernière app »). */
+    val lastApp: String = "",
+    /** Dernière entrée HDMI ouverte depuis Lumen (capsule d'état). */
+    val lastInput: String = "",
+) {
+    /** Apps autorisées en mode enfants : celles placées sur l'accueil hors rangées masquées pour les enfants. */
+    val kidsAllowedApps: Set<String> get() = homeLayout.allPackages(includeKidsHidden = false)
+
+    fun custom(packageName: String): AppCustom = appCustom[packageName] ?: AppCustom()
+
+    /** Toutes les images de tuiles encore utilisées (entrées HDMI et apps). */
+    val usedTileImages: Set<String>
+        get() = (assignments.values.map { it.imagePath } + appCustom.values.map { it.imagePath })
+            .filter { it.isNotBlank() }
+            .toSet()
+}

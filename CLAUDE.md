@@ -1,8 +1,8 @@
 # Lumen TV — launcher Android TV épuré (Sony Bravia AG9)
 
 Launcher Android TV personnel : tuiles par entrée HDMI aux couleurs de la marque (PS5, XSX, SW2…),
-rangée d'apps, fond d'écran (10 photos libres de droits, photos envoyées depuis le téléphone, images de la TV),
-protection OLED, remappeur de touches.
+accueil modulable (rangées d'apps, widgets, Dock, dossiers), fond d'écran (10 photos libres de droits, photos
+envoyées depuis le téléphone, images de la TV), protection OLED, remappeur de touches.
 Design de référence : canvas Claude Design « Launcher Google TV – propositions d'écrans » (accueil A retenu).
 
 ## Standards (obligatoires, détail et état dans `docs/STANDARDS.md`)
@@ -32,18 +32,24 @@ app/src/main/java/be/lumen/tv/
   MainActivity.kt          touches 1–4 → HDMI 1–4, relance du délai OLED
   MainViewModel.kt         état global, navigation, serveur d'envoi de photos (UploadState)
   model/Models.kt          DeviceType (initiales + couleur), HdmiInput, InputAssignment, WallpaperChoice, AppSettings
+  model/HomeLayout.kt      mise en page de l'accueil (rangées, Dock, dossiers, capsule, taille), opérations pures
+  model/AppCustomization   AppCustom (nom, image, forme, couleur), UserCategory, AppCategories (catégories auto)
   data/InputsRepository    TvInputManager : ports HDMI, nom CEC, état, bascule (ACTION_VIEW passthrough)
   data/AppsRepository      apps LEANBACK_LAUNCHER (+ LAUNCHER en option), lancement
   data/SettingsRepository  DataStore
   data/WallpaperRepository catalogue assets/wallpapers.json, MediaStore, phone_photos/, tile_images/
   data/upload/             PhotoUploadServer (NanoHTTPD local) + assets/upload.html (page du téléphone)
   data/WeatherRepository   Open-Meteo (géocodage + météo courante)
+  data/DeviceStatusRepository réseau (Wi-Fi / Ethernet), stockage et mémoire libres (capsule, widget Système)
   dream/LumenDreamService  écran de veille (fond + horloge + pixel shift)
-  ui/home/                 HomeScreen (accueil A), Tiles (SourceTile, AppTile…)
+  ui/home/                 HomeScreen (capsule + rangées), HomeRows (Sources, apps, widgets), Dock, Tiles
+  ui/edit/                 EditHomeScreen « Modifier l'accueil » (rangées, dispositions, Dock, taille, capsule)
+  ui/overlays/             AppMenuOverlay, FolderOverlay, AppPickerOverlay, RenameDialog, AppearanceOverlay
+  ui/HomeUiState.kt        états des fenêtres (menu d'app, sélecteur, saisie de nom) · ui/TestTags.kt (e2e)
   ui/assign/               AssignInputScreen + TileImagePicker (image de tuile : téléphone ou TV/USB)
   ui/decoration/           DecorationScreen (Sélection / Depuis mon téléphone / Sur la TV / Aucun)
   ui/settings/             QuickSettingsScreen
-  ui/apps/                 AllAppsScreen (appui long = favori)
+  ui/apps/                 AllAppsScreen (catégories auto et perso, apps masquées)
   ui/components/           FocusSurface (style de focus commun), PillButton, ToggleRow, HintBar, Backdrop, QrImage
   ui/components/Overlays   PinDialog (code parental) et AppMenuOverlay (menu d'app), focus enfermé
   remap/KeyRemapService    service d'accessibilité (flagRequestFilterKeyEvents) : appui court / long, apprentissage
@@ -190,7 +196,7 @@ Liste de fonctions établie en déc. 2026 en étudiant les launchers TV existant
 son d'une autre app n'est repris** : chaque fonction est écrite pour Lumen, avec ses propres visuels. Les versions
 ci-dessous regroupent les features retenues.
 
-### v0.4 — accueil modulable
+### v0.4 — accueil modulable (écrite, pas encore compilée : la CI la vérifiera)
 - Accueil = liste de rangées (`HomeLayout`, JSON dans DataStore) : Sources HDMI, rangées d'apps perso, rangée de
   widgets, Dock en bas. Créer, renommer, réordonner, supprimer une rangée.
 - Dispositions de rangée : En ligne, Grille (2 lignes), Projecteur (1re tuile ×2), Vedette (3 grandes puis normales)
@@ -204,6 +210,10 @@ ci-dessous regroupent les features retenues.
   du nom, masquer, verrouiller par PIN, infos, désinstaller
 - Verrou PIN par app ou par entrée HDMI (même code que le mode enfants)
 - Image d'icône perso par app (téléphone ou TV/USB, comme les tuiles), formes : arrondi, capsule, carré, squircle
+- Détails : les favoris v0.3 deviennent le Dock au premier lancement ; « Dernière app » et la capsule (dernière
+  entrée ouverte) sont mémorisées dans les réglages ; une app masquée disparaît partout sauf dans « Apps masquées » ;
+  le mode enfants n'autorise que les apps placées sur l'accueil hors rangées masquées pour les enfants ;
+  textes de ces écrans en EN / FR / NL. Reste à traduire : Assigner, Décoration, Réglages, Touches, écran de veille.
 
 ### v0.5 — contenus et téléphone
 - Rangée « Reprendre » (Watch Next) et rangées de contenu des apps (`TvContractCompat` preview programs).

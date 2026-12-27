@@ -10,8 +10,8 @@ import java.util.Locale
 
 data class ClockValue(val time: String, val date: String)
 
-private val timeFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm", Locale.FRENCH)
-private val dateFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.FRENCH)
+private val timeFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm", Locale.getDefault())
+private val dateFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.getDefault())
 
 private fun now(): ClockValue {
     val now = LocalDateTime.now()

@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import be.lumen.tv.MainViewModel
+import be.lumen.tv.model.AppCustom
 import be.lumen.tv.model.HdmiInput
 import be.lumen.tv.model.InputAssignment
 import be.lumen.tv.model.KeyAction
@@ -479,7 +480,9 @@ private fun AppPicker(apps: List<TvApp>, onPick: (TvApp) -> Unit) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         AppTile(
                             app = app,
+                            custom = AppCustom(),
                             showBanner = true,
+                            locked = false,
                             onClick = { onPick(app) },
                             modifier = if (index == 0) Modifier.focusRequester(first) else Modifier,
                             width = 128.dp,
