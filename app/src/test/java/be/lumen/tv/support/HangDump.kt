@@ -15,8 +15,13 @@ class HangDump(private val afterMs: Long = 60_000) : TestWatcher() {
 
     override fun starting(description: Description) {
         watchdog = thread(isDaemon = true, name = "hang-dump") {
+            var waited = 0L
             try {
-                Thread.sleep(afterMs)
+                while (waited < afterMs) {
+                    Thread.sleep(STEP_MS)
+                    waited += STEP_MS
+                    System.err.println("[veille] ${description.methodName} : ${waited / 1000} s")
+                }
             } catch (_: InterruptedException) {
                 return@thread
             }
@@ -29,11 +34,16 @@ class HangDump(private val afterMs: Long = 60_000) : TestWatcher() {
                     }
                 }
             }
-            File("build/hang-dump.txt").appendText(dump)
+            System.err.println(dump)
+            File(System.getProperty("lumen.hangDump", "build/hang-dump.txt")).appendText(dump)
         }
     }
 
     override fun finished(description: Description) {
         watchdog?.interrupt()
+    }
+
+    private companion object {
+        const val STEP_MS = 20_000L
     }
 }

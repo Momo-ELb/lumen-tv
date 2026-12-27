@@ -53,7 +53,9 @@ jobs:
 
       - name: Tests bloqués (pile des threads)
         if: always()
-        run: if [ -f app/build/hang-dump.txt ]; then cut -c1-220 app/build/hang-dump.txt | head -400; fi
+        run: |
+          if [ -f app/build/hang-dump.txt ]; then cut -c1-220 app/build/hang-dump.txt | head -400; fi
+          if [ -f app/build/gc.log ]; then tail -25 app/build/gc.log; fi
 
       - name: Détail des erreurs de lint
         if: failure()
