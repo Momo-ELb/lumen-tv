@@ -22,7 +22,9 @@ import be.lumen.tv.model.KeyMapping
 import be.lumen.tv.model.WallpaperChoice
 import be.lumen.tv.model.WallpaperRotation
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -64,10 +66,16 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { fromPrefs(it) }
 
+    /**
+     * Modifie les réglages. DataStore exécute la transformation sur le dispatcher de l'appelant : on passe donc sur IO,
+     * pour que la lecture et l'écriture du JSON ne tournent jamais sur le thread principal (et ne dépendent pas de lui).
+     */
     suspend fun update(block: (AppSettings) -> AppSettings) {
-        context.dataStore.edit { prefs ->
-            val updated = block(fromPrefs(prefs))
-            write(prefs, updated)
+        withContext(Dispatchers.IO) {
+            context.dataStore.edit { prefs ->
+                val updated = block(fromPrefs(prefs))
+                write(prefs, updated)
+            }
         }
     }
 
