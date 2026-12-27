@@ -1,6 +1,6 @@
 package be.lumen.tv.e2e
 
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import be.lumen.tv.MainActivity
