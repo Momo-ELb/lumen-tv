@@ -47,6 +47,9 @@ class LumenScreenDriver(
         // Surtout pas de runBlocking ici : DataStore exécute la transformation d'un appel en cours sur le
         // dispatcher de son appelant ; si le ViewModel vient d'écrire depuis le thread principal et que ce thread
         // attend, les deux écritures s'attendent l'une l'autre. waitUntil fait tourner le thread principal.
+        // Une écriture lancée par le dernier bouton essayé doit passer avant la nôtre, pas après.
+        compose.waitForIdle()
+        compose.waitUntil(TIMEOUT) { !settingsRepo().isWriting }
         val write = CoroutineScope(Dispatchers.IO).launch { settingsRepo().update { state.copy(rotationLastDay = marker) } }
         compose.waitUntil(TIMEOUT) { write.isCompleted && vm.settings.value.rotationLastDay == marker }
         compose.waitForIdle()
