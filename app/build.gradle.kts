@@ -6,6 +6,8 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
+    // Déclaré ici, avant les tâches de test : sinon le réglage JaCoCo plus bas n'a aucun effet.
+    jacoco
 }
 
 // Firebase Crashlytics : activé seulement si app/google-services.json est présent
@@ -108,6 +110,19 @@ kotlin {
     }
 }
 
+tasks.withType<Test>().configureEach {
+    // Les classes chargées par Robolectric n'ont pas d'emplacement connu de JaCoCo : sans ce réglage,
+    // tout ce que les tests Robolectric exécutent (écrans, ViewModel, dépôts) n'est pas compté.
+    extensions.configure<JacocoTaskExtension> {
+        isIncludeNoLocationClasses = true
+        excludes = listOf("jdk.internal.*")
+    }
+    testLogging {
+        events("failed")
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+    }
+}
+
 dependencies {
     val composeBom = platform(libs.compose.bom)
     implementation(composeBom)
@@ -154,6 +169,11 @@ dependencies {
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.androidx.test.ext.junit)
+    // Écrans Compose rendus sur la JVM (Robolectric) et injection Hilt dans les tests de services
+    testImplementation(composeBom)
+    testImplementation(libs.compose.ui.test.junit4)
+    testImplementation(libs.hilt.android.testing)
+    kspTest(libs.hilt.compiler)
 
     // Tests end-to-end (émulateur Android TV)
     androidTestImplementation(libs.androidx.test.runner)
