@@ -32,12 +32,14 @@
 
     <application
         android:name=".LumenTvApplication"
-        android:allowBackup="true"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:banner="@drawable/banner"
         android:icon="@drawable/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="true"
-        android:theme="@style/Theme.LumenTv">
+        android:theme="@style/Theme.LumenTv"
+        android:usesCleartextTraffic="false">
 
         <activity
             android:name=".MainActivity"

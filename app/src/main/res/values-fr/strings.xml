@@ -196,10 +196,12 @@
     <string name="toast_not_installed">%1$s n\'est plus installée</string>
     <plurals name="apps_count">
         <item quantity="one">%d app</item>
+        <item quantity="many">%d d\'apps</item>
         <item quantity="other">%d apps</item>
     </plurals>
     <plurals name="items_count">
         <item quantity="one">%d élément</item>
+        <item quantity="many">%d d\'éléments</item>
         <item quantity="other">%d éléments</item>
     </plurals>
 </resources>
