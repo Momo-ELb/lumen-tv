@@ -3,6 +3,8 @@ package be.lumen.tv.support
 import org.junit.rules.TestWatcher
 import org.junit.runner.Description
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
 /**
@@ -11,19 +13,18 @@ import kotlin.concurrent.thread
  */
 class HangDump(private val afterMs: Long = 60_000) : TestWatcher() {
 
-    private var watchdog: Thread? = null
+    private var stop = CountDownLatch(1)
 
     override fun starting(description: Description) {
-        watchdog = thread(isDaemon = true, name = "hang-dump") {
+        stop = CountDownLatch(1)
+        val stop = stop
+        thread(isDaemon = true, name = "hang-dump") {
+            // Pas de Thread.sleep : Robolectric le relie à son horloge simulée, qui n'avance plus si le test est bloqué.
             var waited = 0L
-            try {
-                while (waited < afterMs) {
-                    Thread.sleep(STEP_MS)
-                    waited += STEP_MS
-                    System.err.println("[veille] ${description.methodName} : ${waited / 1000} s")
-                }
-            } catch (_: InterruptedException) {
-                return@thread
+            while (waited < afterMs) {
+                if (stop.await(STEP_MS, TimeUnit.MILLISECONDS)) return@thread
+                waited += STEP_MS
+                System.err.println("[veille] ${description.methodName} : ${waited / 1000} s")
             }
             val dump = buildString {
                 appendLine("=== ${description.displayName} bloqué depuis ${afterMs / 1000} s ===")
@@ -40,7 +41,7 @@ class HangDump(private val afterMs: Long = 60_000) : TestWatcher() {
     }
 
     override fun finished(description: Description) {
-        watchdog?.interrupt()
+        stop.countDown()
     }
 
     private companion object {
