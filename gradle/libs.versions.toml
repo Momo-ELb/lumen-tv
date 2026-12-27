@@ -2,7 +2,7 @@
 # Kotlin reste en 2.4.x : Dagger/Hilt (2.61) n'annonce pas encore la prise en charge de Kotlin 2.5.
 [versions]
 agp = "9.5.3"
-kotlin = "2.4.21"
+kotlin = "2.5.0"
 ksp = "2.3.16"
 hilt = "2.61"
 androidxHilt = "1.4.0"
