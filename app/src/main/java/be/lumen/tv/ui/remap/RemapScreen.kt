@@ -1,5 +1,8 @@
 package be.lumen.tv.ui.remap
 
+import be.lumen.tv.R
+import android.content.res.Resources
+import androidx.compose.ui.res.stringResource
 import be.lumen.tv.ui.TestTags
 import androidx.compose.ui.platform.testTag
 import android.content.Intent
@@ -71,7 +74,7 @@ import be.lumen.tv.ui.home.AppTile
 import be.lumen.tv.ui.theme.LumenColors
 import kotlinx.coroutines.delay
 
-/** Une case de la grille d'actions. */
+/** Une case de la grille d'actions (textes déjà traduits). */
 private data class ActionChoice(
     val action: KeyAction?,
     val title: String,
@@ -108,18 +111,18 @@ fun RemapScreen(vm: MainViewModel, onBack: () -> Unit) {
                 .padding(horizontal = 32.dp, vertical = 24.dp),
         ) {
             ScreenHeader(
-                title = "Touches de la télécommande",
-                subtitle = "Associe une action à une touche, en appui court ou en appui long. Les flèches, OK et Retour ne sont jamais remappés.",
+                title = stringResource(R.string.settings_remap),
+                subtitle = stringResource(R.string.remap_subtitle),
                 onBack = onBack,
-                trailing = { PillButton(text = "Ajouter une touche", primary = true, onClick = { vm.startLearning() }) },
+                trailing = { PillButton(text = stringResource(R.string.remap_add), primary = true, onClick = { vm.startLearning() }) },
             )
 
             Spacer(Modifier.height(12.dp))
 
             if (serviceOn) {
                 ToggleRow(
-                    title = "Remappage actif",
-                    subtitle = "Service d'accessibilité « Lumen TV – touches » activé",
+                    title = stringResource(R.string.remap_active),
+                    subtitle = stringResource(R.string.remap_active_desc),
                     checked = settings.remapEnabled,
                     onToggle = { vm.setRemapEnabled(it) },
                 )
@@ -142,19 +145,19 @@ fun RemapScreen(vm: MainViewModel, onBack: () -> Unit) {
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    SectionLabel("Touches remappées")
+                    SectionLabel(stringResource(R.string.remap_list))
                     if (!hasHome) HomePresetCard(onApply = { vm.applyHomePreset() })
                     mappings.forEach { m ->
                         MappingRow(
                             mapping = m,
-                            summary = summary(m, inputs, settings.assignments),
+                            summary = summary(context.resources, m, inputs, settings.assignments),
                             selected = m.id == selected?.id,
                             onClick = { vm.selectMapping(m.id) },
                         )
                     }
                     if (mappings.isEmpty()) {
                         Text(
-                            "Aucune touche remappée. « Ajouter une touche » puis appuie sur la touche voulue : touches de couleur, Input, Guide, Netflix…",
+                            stringResource(R.string.remap_empty),
                             fontSize = 9.sp,
                             color = LumenColors.Muted,
                         )
@@ -164,7 +167,7 @@ fun RemapScreen(vm: MainViewModel, onBack: () -> Unit) {
                 // ---- Droite : action de la touche choisie ----
                 Column(Modifier.weight(1f).fillMaxHeight()) {
                     if (selected == null) {
-                        Text("Choisis ou ajoute une touche pour lui associer une action.", fontSize = 11.sp, color = LumenColors.Muted)
+                        Text(stringResource(R.string.remap_pick_key), fontSize = 11.sp, color = LumenColors.Muted)
                     } else {
                         ActionEditor(
                             mapping = selected,
@@ -186,7 +189,11 @@ fun RemapScreen(vm: MainViewModel, onBack: () -> Unit) {
             }
 
             Spacer(Modifier.height(10.dp))
-            HintBar("OK" to "Choisir", "Retour" to "Fermer", trailing = "Appui long = maintenir la touche 0,6 s")
+            HintBar(
+                stringResource(R.string.hint_key_ok) to stringResource(R.string.common_choose),
+                stringResource(R.string.hint_back) to stringResource(R.string.common_close),
+                trailing = stringResource(R.string.remap_hint_long),
+            )
         }
 
         if (pickingApp && selected != null) {
@@ -220,9 +227,9 @@ private fun ServiceOffCard(onOpen: () -> Unit) {
         Box(Modifier.size(8.dp).background(LumenColors.Standby, CircleShape))
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
-            Text("Service d'accessibilité désactivé", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+            Text(stringResource(R.string.remap_service_off), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
             Text(
-                "Paramètres → Préférences de l'appareil → Accessibilité → « Lumen TV – touches ». Ou via ADB : ${KeyRemapBridge.ADB_ENABLE}",
+                stringResource(R.string.remap_service_off_desc, KeyRemapBridge.ADB_ENABLE),
                 fontSize = 8.sp,
                 color = LumenColors.Muted,
                 maxLines = 2,
@@ -230,7 +237,7 @@ private fun ServiceOffCard(onOpen: () -> Unit) {
             )
         }
         Spacer(Modifier.width(12.dp))
-        PillButton(text = "Ouvrir Accessibilité", primary = true, onClick = onOpen)
+        PillButton(text = stringResource(R.string.remap_open_accessibility), primary = true, onClick = onOpen)
     }
 }
 
@@ -243,13 +250,13 @@ private fun HomePresetCard(onApply: () -> Unit) {
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Text("Bouton Home → Lumen TV", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+        Text(stringResource(R.string.remap_home_preset), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
         Text(
-            "Le bouton Home de la télécommande ouvre Lumen TV au lieu du launcher Sony, sans rien désactiver par ADB.",
+            stringResource(R.string.remap_home_preset_desc),
             fontSize = 9.sp,
             color = LumenColors.Muted,
         )
-        PillButton(text = "Appliquer", primary = true, onClick = onApply)
+        PillButton(text = stringResource(R.string.common_apply), primary = true, onClick = onApply)
     }
 }
 
@@ -274,30 +281,30 @@ private fun MappingRow(mapping: KeyMapping, summary: String, selected: Boolean, 
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
-                Text(KeyNames.label(mapping.keyCode, mapping.scanCode), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1)
+                Text(KeyNames.label(LocalContext.current.resources, mapping.keyCode, mapping.scanCode), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1)
                 Text(summary, fontSize = 9.sp, color = LumenColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (!mapping.isActive) {
                 Spacer(Modifier.width(8.dp))
-                Text("Inactive", fontSize = 8.sp, fontWeight = FontWeight.SemiBold, color = LumenColors.Muted)
+                Text(stringResource(R.string.remap_inactive), fontSize = 8.sp, fontWeight = FontWeight.SemiBold, color = LumenColors.Muted)
             }
         }
     }
 }
 
-private fun describe(action: KeyAction, inputs: List<HdmiInput>, assignments: Map<String, InputAssignment>): String =
+private fun describe(res: Resources, action: KeyAction, inputs: List<HdmiInput>, assignments: Map<String, InputAssignment>): String =
     when (action) {
         is KeyAction.Hdmi -> {
             val input = inputs.firstOrNull { it.portNumber == action.port }
             val initials = input?.let { assignments[it.inputId]?.type?.initials }
-            if (initials != null) "HDMI ${action.port} · $initials" else action.label
+            if (initials != null) "HDMI ${action.port} · $initials" else action.label(res)
         }
-        else -> action.label
+        else -> action.label(res)
     }
 
-private fun summary(m: KeyMapping, inputs: List<HdmiInput>, assignments: Map<String, InputAssignment>): String {
-    val short = "Court : ${describe(m.short, inputs, assignments)}"
-    val long = m.long?.let { " · Long : ${describe(it, inputs, assignments)}" } ?: ""
+private fun summary(res: Resources, m: KeyMapping, inputs: List<HdmiInput>, assignments: Map<String, InputAssignment>): String {
+    val short = res.getString(R.string.remap_summary_short, describe(res, m.short, inputs, assignments))
+    val long = m.long?.let { res.getString(R.string.remap_summary_long, describe(res, it, inputs, assignments)) } ?: ""
     return short + long
 }
 
@@ -316,16 +323,20 @@ private fun ColumnScope.ActionEditor(
     onPickApp: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    val label = KeyNames.label(mapping.keyCode, mapping.scanCode)
+    val res = LocalContext.current.resources
+    val label = KeyNames.label(res, mapping.keyCode, mapping.scanCode)
     val current: KeyAction? = if (editLong) mapping.long else mapping.short
     val currentApp = current as? KeyAction.OpenApp
 
     val choices = buildList {
-        add(if (editLong) ActionChoice(null, "Aucune action") else ActionChoice(KeyAction.Default, "Comportement normal"))
-        add(ActionChoice(KeyAction.LumenHome, "Accueil Lumen TV"))
-        add(ActionChoice(KeyAction.QuickSettings, "Réglages rapides"))
-        add(ActionChoice(KeyAction.Decoration, "Décoration"))
-        add(ActionChoice(KeyAction.AllApps, "Toutes les apps"))
+        add(
+            if (editLong) ActionChoice(null, res.getString(R.string.remap_no_action))
+            else ActionChoice(KeyAction.Default, KeyAction.Default.label(res)),
+        )
+        add(ActionChoice(KeyAction.LumenHome, KeyAction.LumenHome.label(res)))
+        add(ActionChoice(KeyAction.QuickSettings, KeyAction.QuickSettings.label(res)))
+        add(ActionChoice(KeyAction.Decoration, KeyAction.Decoration.label(res)))
+        add(ActionChoice(KeyAction.AllApps, KeyAction.AllApps.label(res)))
         inputs.forEach { input ->
             val assignment = assignments[input.inputId]
             add(
@@ -337,25 +348,27 @@ private fun ColumnScope.ActionEditor(
                 ),
             )
         }
-        add(ActionChoice(KeyAction.NextInput, "Entrée suivante", "Fait défiler les HDMI"))
-        add(ActionChoice(KeyAction.Mute, "Couper le son"))
-        add(ActionChoice(KeyAction.AndroidSettings, "Paramètres Android TV"))
+        add(ActionChoice(KeyAction.NextInput, res.getString(R.string.remap_next_input), res.getString(R.string.remap_next_input_desc)))
+        add(ActionChoice(KeyAction.Mute, res.getString(R.string.remap_mute)))
+        add(ActionChoice(KeyAction.AndroidSettings, KeyAction.AndroidSettings.label(res)))
         add(
             ActionChoice(
                 action = currentApp,
-                title = currentApp?.let { "Ouvrir ${it.appLabel}" } ?: "Ouvrir une app…",
-                subtitle = if (currentApp != null) "OK pour changer d'app" else null,
+                title = currentApp?.label(res) ?: res.getString(R.string.remap_open_app),
+                subtitle = if (currentApp != null) res.getString(R.string.remap_change_app) else null,
                 isAppPicker = true,
             ),
         )
-        if (mapping.keyCode != KeyEvent.KEYCODE_HOME) add(ActionChoice(KeyAction.Block, "Ne rien faire", "Désactive la touche"))
+        if (mapping.keyCode != KeyEvent.KEYCODE_HOME) {
+            add(ActionChoice(KeyAction.Block, KeyAction.Block.label(res), res.getString(R.string.remap_block_desc)))
+        }
     }
 
-    SectionLabel("Action pour « $label »")
+    SectionLabel(stringResource(R.string.remap_action_for, label))
     Spacer(Modifier.height(10.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        PillButton(text = "Appui court", selected = !editLong, onClick = { onEditLong(false) })
-        PillButton(text = "Appui long", selected = editLong, onClick = { onEditLong(true) })
+        PillButton(text = stringResource(R.string.remap_short_press), selected = !editLong, onClick = { onEditLong(false) })
+        PillButton(text = stringResource(R.string.remap_long_press), selected = editLong, onClick = { onEditLong(true) })
     }
     Spacer(Modifier.height(12.dp))
 
@@ -378,7 +391,7 @@ private fun ColumnScope.ActionEditor(
     if (mapping.long != null && mapping.short == KeyAction.Default && !KeyNames.canReproduceDefault(mapping.keyCode)) {
         Spacer(Modifier.height(6.dp))
         Text(
-            "Avec un appui long, l'appui court de cette touche ne retrouve pas son comportement normal : choisis aussi une action courte.",
+            stringResource(R.string.remap_long_warning),
             fontSize = 9.sp,
             color = LumenColors.Standby,
         )
@@ -386,10 +399,10 @@ private fun ColumnScope.ActionEditor(
 
     Spacer(Modifier.height(10.dp))
     Row(verticalAlignment = Alignment.CenterVertically) {
-        PillButton(text = "Supprimer la touche", onClick = onDelete)
+        PillButton(text = stringResource(R.string.remap_delete), onClick = onDelete)
         Spacer(Modifier.width(12.dp))
         Text(
-            "La touche retrouve son comportement d'origine.",
+            stringResource(R.string.remap_delete_desc),
             fontSize = 9.sp,
             color = LumenColors.Muted,
         )
@@ -440,7 +453,7 @@ private fun ActionChip(choice: ActionChoice, selected: Boolean, onClick: () -> U
                         .background(Color.White, CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Icons.Filled.Check, contentDescription = "Choisi", tint = color ?: Color.Black, modifier = Modifier.size(9.dp))
+                    Icon(Icons.Filled.Check, contentDescription = stringResource(R.string.common_selected), tint = color ?: Color.Black, modifier = Modifier.size(9.dp))
                 }
             }
         }
@@ -469,8 +482,8 @@ private fun AppPicker(apps: List<TvApp>, onPick: (TvApp) -> Unit) {
                 .background(LumenColors.Card, RoundedCornerShape(12.dp))
                 .padding(16.dp),
         ) {
-            Text("Quelle app ouvrir avec cette touche ?", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White)
-            Text("Retour pour annuler", fontSize = 9.sp, color = LumenColors.Muted)
+            Text(stringResource(R.string.remap_which_app), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            Text(stringResource(R.string.remap_back_to_cancel), fontSize = 9.sp, color = LumenColors.Muted)
             Spacer(Modifier.height(12.dp))
             LazyVerticalGrid(
                 columns = GridCells.Fixed(5),
@@ -526,15 +539,15 @@ private fun LearningOverlay(message: String?) {
             ) {
                 Box(Modifier.size(14.dp).background(Color.White, CircleShape))
             }
-            Text("Appuie sur la touche à remapper", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White, textAlign = TextAlign.Center)
+            Text(stringResource(R.string.remap_press_key), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White, textAlign = TextAlign.Center)
             Text(
-                message ?: "Touches de couleur, Input, Home, Guide, Netflix… · Retour pour annuler · 15 s",
+                message ?: stringResource(R.string.remap_press_key_desc),
                 fontSize = 9.sp,
                 color = if (message != null) LumenColors.Standby else LumenColors.Muted,
                 textAlign = TextAlign.Center,
             )
             Text(
-                "Si rien ne se passe, cette touche est gérée directement par la TV et ne peut pas être remappée.",
+                stringResource(R.string.remap_press_key_note),
                 fontSize = 8.sp,
                 color = LumenColors.Muted,
                 textAlign = TextAlign.Center,

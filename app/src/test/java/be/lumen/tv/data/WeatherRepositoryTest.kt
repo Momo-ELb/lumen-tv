@@ -1,5 +1,7 @@
 package be.lumen.tv.data
 
+import java.util.Locale
+import be.lumen.tv.R
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -25,7 +27,7 @@ class WeatherRepositoryTest {
         assertTrue("ville encodée dans l'URL", calls.single().contains("name=Li%C3%A8ge"))
         val weather = r.current(place)
         assertEquals(-3, weather.temperatureC)
-        assertEquals("Neige", weather.description)
+        assertEquals(R.string.weather_snow, weather.labelRes)
         assertEquals("Liège", weather.place)
     }
 
@@ -39,9 +41,23 @@ class WeatherRepositoryTest {
     fun chaque_code_wmo_a_un_libelle() {
         val r = repo("{}")
         val expected = mapOf(
-            0 to "Ciel dégagé", 2 to "Peu nuageux", 3 to "Couvert", 45 to "Brouillard", 53 to "Bruine",
-            63 to "Pluie", 75 to "Neige", 81 to "Averses", 86 to "Averses de neige", 95 to "Orage", 42 to "",
+            0 to R.string.weather_clear, 2 to R.string.weather_partly_cloudy, 3 to R.string.weather_overcast,
+            45 to R.string.weather_fog, 53 to R.string.weather_drizzle, 63 to R.string.weather_rain,
+            75 to R.string.weather_snow, 81 to R.string.weather_showers, 86 to R.string.weather_snow_showers,
+            95 to R.string.weather_thunderstorm, 42 to 0,
         )
         expected.forEach { (code, label) -> assertEquals("code $code", label, r.describe(code)) }
+    }
+
+    @Test
+    fun la_ville_est_cherchee_dans_la_langue_de_la_tv() = runBlocking {
+        val previous = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.forLanguageTag("nl-BE"))
+            repo("""{"results":[{"name":"Brussel","latitude":50.85,"longitude":4.35}]}""").geocode("Brussel")
+            assertTrue(calls.single().contains("language=nl"))
+        } finally {
+            Locale.setDefault(previous)
+        }
     }
 }

@@ -1,23 +1,26 @@
 package be.lumen.tv.model
 
+import be.lumen.tv.R
+import androidx.annotation.StringRes
+import android.content.res.Resources
 import android.graphics.drawable.Drawable
 import android.view.KeyEvent
 import androidx.compose.ui.graphics.Color
 import org.json.JSONObject
 
-/** Type d'appareil branché sur une entrée HDMI : initiales + couleur de la marque. */
-enum class DeviceType(val initials: String, val label: String, private val argb: Long) {
-    PS5("PS5", "PlayStation 5", 0xFF0070D1),
-    PS4("PS4", "PlayStation 4", 0xFF003791),
-    XSX("XSX", "Xbox Series X", 0xFF107C10),
-    XSS("XSS", "Xbox Series S", 0xFF107C10),
-    XB1("XB1", "Xbox One", 0xFF107C10),
-    SW2("SW2", "Nintendo Switch 2", 0xFFE60012),
-    SW("SW", "Nintendo Switch", 0xFFE60012),
-    ATV("ATV", "Apple TV", 0xFF2C2C2E),
-    PC("PC", "PC / Steam", 0xFF1B2838),
-    BOX("BOX", "Décodeur TV", 0xFF4B5563),
-    OTHER("HDMI", "Autre appareil", 0xFF3F3F46);
+/** Type d'appareil branché sur une entrée HDMI : initiales + couleur de la marque, nom traduit dans strings.xml. */
+enum class DeviceType(val initials: String, @StringRes val labelRes: Int, private val argb: Long) {
+    PS5("PS5", R.string.device_ps5, 0xFF0070D1),
+    PS4("PS4", R.string.device_ps4, 0xFF003791),
+    XSX("XSX", R.string.device_xsx, 0xFF107C10),
+    XSS("XSS", R.string.device_xss, 0xFF107C10),
+    XB1("XB1", R.string.device_xb1, 0xFF107C10),
+    SW2("SW2", R.string.device_sw2, 0xFFE60012),
+    SW("SW", R.string.device_sw, 0xFFE60012),
+    ATV("ATV", R.string.device_atv, 0xFF2C2C2E),
+    PC("PC", R.string.device_pc, 0xFF1B2838),
+    BOX("BOX", R.string.device_box, 0xFF4B5563),
+    OTHER("HDMI", R.string.device_other, 0xFF3F3F46);
 
     val color: Color get() = Color(argb)
 
@@ -65,7 +68,8 @@ data class InputAssignment(
      */
     val imagePath: String = "",
 ) {
-    val displayName: String get() = customName.ifBlank { type.label }
+    /** Nom donné par l'utilisateur, sinon le nom du type d'appareil dans la langue de la TV. */
+    fun displayName(res: Resources): String = customName.ifBlank { res.getString(type.labelRes) }
 
     val hasImage: Boolean get() = imagePath.isNotBlank()
 
@@ -135,25 +139,40 @@ data class BuiltInWallpaper(
     val page: String,
 )
 
-enum class WallpaperRotation(val label: String) {
-    NEVER("Jamais"),
-    DAILY("Chaque jour"),
-    EACH_START("À chaque allumage"),
+enum class WallpaperRotation(@StringRes val labelRes: Int) {
+    NEVER(R.string.rotation_never),
+    DAILY(R.string.rotation_daily),
+    EACH_START(R.string.rotation_each_start),
 }
 
 /** Action déclenchée par une touche remappée de la télécommande. */
-sealed class KeyAction(val label: String) {
-    object Default : KeyAction("Comportement normal")
-    object LumenHome : KeyAction("Accueil Lumen TV")
-    object QuickSettings : KeyAction("Réglages rapides")
-    object Decoration : KeyAction("Décoration")
-    object AllApps : KeyAction("Toutes les apps")
-    object NextInput : KeyAction("Entrée HDMI suivante")
-    object Mute : KeyAction("Couper / remettre le son")
-    object AndroidSettings : KeyAction("Paramètres Android TV")
-    object Block : KeyAction("Ne rien faire")
-    data class Hdmi(val port: Int) : KeyAction("HDMI $port")
-    data class OpenApp(val packageName: String, val appLabel: String) : KeyAction("Ouvrir $appLabel")
+sealed class KeyAction {
+    object Default : KeyAction()
+    object LumenHome : KeyAction()
+    object QuickSettings : KeyAction()
+    object Decoration : KeyAction()
+    object AllApps : KeyAction()
+    object NextInput : KeyAction()
+    object Mute : KeyAction()
+    object AndroidSettings : KeyAction()
+    object Block : KeyAction()
+    data class Hdmi(val port: Int) : KeyAction()
+    data class OpenApp(val packageName: String, val appLabel: String) : KeyAction()
+
+    /** Libellé de l'action dans la langue de la TV. */
+    fun label(res: Resources): String = when (this) {
+        Default -> res.getString(R.string.key_action_default)
+        LumenHome -> res.getString(R.string.key_action_home)
+        QuickSettings -> res.getString(R.string.quick_settings)
+        Decoration -> res.getString(R.string.decoration)
+        AllApps -> res.getString(R.string.all_apps)
+        NextInput -> res.getString(R.string.key_action_next_input)
+        Mute -> res.getString(R.string.key_action_mute)
+        AndroidSettings -> res.getString(R.string.key_action_android_settings)
+        Block -> res.getString(R.string.key_action_block)
+        is Hdmi -> "HDMI $port"
+        is OpenApp -> res.getString(R.string.key_action_open_app, appLabel)
+    }
 
     fun serialize(): String = when (this) {
         Default -> "default"
@@ -227,7 +246,8 @@ data class KeyMapping(
 /** Météo courante (Open-Meteo). */
 data class Weather(
     val temperatureC: Int,
-    val description: String,
+    /** Libellé du temps (code WMO traduit), 0 si le code est inconnu. */
+    @StringRes val labelRes: Int,
     val place: String,
     val fetchedAt: Long,
 )

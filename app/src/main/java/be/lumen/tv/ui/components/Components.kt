@@ -1,5 +1,7 @@
 package be.lumen.tv.ui.components
 
+import be.lumen.tv.R
+import androidx.compose.ui.res.stringResource
 import android.graphics.Bitmap
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -147,8 +149,9 @@ fun RoundIconButton(
 
 @Composable
 fun BackButton(onBack: () -> Unit, modifier: Modifier = Modifier) {
-    RoundIconButton(onClick = onBack, contentDescription = "Retour", modifier = modifier) {
-        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Retour", tint = Color.White, modifier = Modifier.size(16.dp))
+    val back = stringResource(R.string.common_back)
+    RoundIconButton(onClick = onBack, contentDescription = back, modifier = modifier) {
+        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
     }
 }
 
@@ -310,13 +313,13 @@ fun IdleOverlay(visible: Boolean) {
     }
 }
 
-/** QR code (ZXing) affiché pour ouvrir le sélecteur Google Photos sur le téléphone. */
+/** QR code (ZXing) que le téléphone scanne pour ouvrir la page d'envoi de Lumen TV. */
 @Composable
 fun QrImage(text: String, modifier: Modifier = Modifier, sizePx: Int = 512) {
     val bitmap = remember(text, sizePx) { qrBitmap(text, sizePx) }
     Image(
         bitmap = bitmap.asImageBitmap(),
-        contentDescription = "QR code",
+        contentDescription = stringResource(R.string.common_qr_code),
         modifier = modifier.background(Color.White, RoundedCornerShape(8.dp)).padding(6.dp),
     )
 }

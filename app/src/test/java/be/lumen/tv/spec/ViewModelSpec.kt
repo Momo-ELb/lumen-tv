@@ -153,7 +153,7 @@ class ViewModelSpec {
         waitSettings { it.weatherCity == "Bruxelles" }
         vm.refreshWeather(force = true)
         waitFor { vm.weather.value != null }
-        assertEquals("Pluie", vm.weather.value?.description)
+        assertEquals(be.lumen.tv.R.string.weather_rain, vm.weather.value?.labelRes)
         val s = waitSettings { it.weatherLat != null }
         assertEquals("Bruxelles", s.weatherLabel)
         vm.refreshWeather(force = false) // en cache : pas de nouvel appel

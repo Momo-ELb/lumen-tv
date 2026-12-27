@@ -98,7 +98,7 @@ class OverlaysTest : LumenAppTest() {
     fun apparence_d_une_app() {
         driver.pressEverything(TestTags.APPEARANCE, rich) { vm.openAppearance(driver.app(PHOTOS)) }
         driver.pressEverything(TestTags.APPEARANCE, rich) { vm.openAppearance(driver.app(NETFLIX)) }
-        listOf("Depuis mon téléphone", "Sur la TV / USB").forEach { tab ->
+        listOf(driver.string(R.string.common_from_phone), driver.string(R.string.common_on_tv)).forEach { tab ->
             driver.pressEverything(TestTags.TILE_PICKER, rich) {
                 vm.openAppearance(driver.app(PHOTOS))
                 compose.waitForIdle()

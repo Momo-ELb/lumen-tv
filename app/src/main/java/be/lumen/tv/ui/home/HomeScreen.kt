@@ -1,5 +1,6 @@
 package be.lumen.tv.ui.home
 
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -264,7 +265,7 @@ private fun StatusCapsule(settings: AppSettings, weather: Weather?, network: Net
     val parts = buildList {
         if (capsule.input) {
             inputs.firstOrNull { it.inputId == settings.lastInput }?.let { input ->
-                val name = settings.assignments[input.inputId]?.displayName ?: input.cecDeviceName ?: input.portLabel
+                val name = settings.assignments[input.inputId]?.displayName(LocalContext.current.resources) ?: input.cecDeviceName ?: input.portLabel
                 add(CapsulePart(stringResource(R.string.capsule_input, input.portLabel, name), dot = input.state))
             }
         }

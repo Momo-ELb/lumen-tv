@@ -215,7 +215,7 @@ Liste de fonctions établie en déc. 2026 en étudiant les launchers TV existant
 son d'une autre app n'est repris** : chaque fonction est écrite pour Lumen, avec ses propres visuels. Les versions
 ci-dessous regroupent les features retenues.
 
-### v0.4 — accueil modulable (écrite, pas encore compilée : la CI la vérifiera)
+### v0.4 (livrée) — accueil modulable
 - Accueil = liste de rangées (`HomeLayout`, JSON dans DataStore) : Sources HDMI, rangées d'apps perso, rangée de
   widgets, Dock en bas. Créer, renommer, réordonner, supprimer une rangée.
 - Dispositions de rangée : En ligne, Grille (2 lignes), Projecteur (1re tuile ×2), Vedette (3 grandes puis normales)
@@ -232,7 +232,17 @@ ci-dessous regroupent les features retenues.
 - Détails : les favoris v0.3 deviennent le Dock au premier lancement ; « Dernière app » et la capsule (dernière
   entrée ouverte) sont mémorisées dans les réglages ; une app masquée disparaît partout sauf dans « Apps masquées » ;
   le mode enfants n'autorise que les apps placées sur l'accueil hors rangées masquées pour les enfants ;
-  textes de ces écrans en EN / FR / NL. Reste à traduire : Assigner, Décoration, Réglages, Touches, écran de veille.
+  textes de ces écrans en EN / FR / NL.
+
+### v0.4.1 (livrée) — toute l'app en EN / FR / NL
+- Réglages rapides, Décoration, Assigner une entrée, image de tuile, Touches de la télécommande, écran de veille,
+  messages du remappeur : tous les textes dans `strings.xml`. Noms des touches (`KeyNames.label(res, …)`), des actions
+  (`KeyAction.label(res)`), des appareils (`DeviceType.labelRes`), de la rotation et de la météo (`Weather.labelRes`)
+  traduits ; date dans l'ordre de chaque langue (`longDateFormat`) ; titres des 10 fonds dans `wallpapers.json`.
+- Page d'envoi du téléphone (`upload.html`) et réponses du serveur (`PhoneTexts`) dans la langue du **téléphone**.
+- `NoHardCodedTextSpecTest` fait échouer la CI si un texte en dur revient dans l'interface ; `LabelsTest` vérifie
+  les libellés construits dans le code en anglais, français et néerlandais.
+- Réglages écrits sur IO (plus de JSON sur le thread principal) ; tests de chaque écran (couverture 85 %).
 
 ### v0.5 — contenus et téléphone
 - Rangée « Reprendre » (Watch Next) et rangées de contenu des apps (`TvContractCompat` preview programs).

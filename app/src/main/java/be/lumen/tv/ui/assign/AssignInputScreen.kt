@@ -1,5 +1,6 @@
 package be.lumen.tv.ui.assign
 
+import androidx.compose.ui.platform.LocalContext
 import be.lumen.tv.ui.TestTags
 import androidx.compose.ui.platform.testTag
 import androidx.activity.compose.BackHandler
@@ -90,18 +91,18 @@ fun AssignInputScreen(vm: MainViewModel, initialInputId: String?, onBack: () -> 
             .padding(horizontal = 32.dp, vertical = 24.dp),
     ) {
         ScreenHeader(
-            title = "Assigner une entrée",
-            subtitle = "Choisis ce qui est branché sur chaque port HDMI : la tuile prend la couleur et les initiales de l'appareil, ou ton image.",
+            title = stringResource(R.string.assign_input),
+            subtitle = stringResource(R.string.assign_subtitle),
             onBack = onBack,
             trailing = {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (saved != null) {
-                        PillButton(text = "Retirer", onClick = {
+                        PillButton(text = stringResource(R.string.assign_remove), onClick = {
                             selectedInput?.let { vm.assign(it.inputId, null) }
                             onBack()
                         })
                     }
-                    PillButton(text = "Enregistrer", primary = true, onClick = {
+                    PillButton(text = stringResource(R.string.action_save), primary = true, onClick = {
                         selectedInput?.let { vm.assign(it.inputId, draft) }
                         onBack()
                     })
@@ -114,7 +115,7 @@ fun AssignInputScreen(vm: MainViewModel, initialInputId: String?, onBack: () -> 
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
             // ---- Colonne gauche : les ports HDMI ----
             Column(Modifier.width(280.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SectionLabel("Entrées HDMI")
+                SectionLabel(stringResource(R.string.settings_hdmi_inputs))
                 Spacer(Modifier.height(2.dp))
                 inputs.forEach { input ->
                     InputRow(
@@ -125,7 +126,7 @@ fun AssignInputScreen(vm: MainViewModel, initialInputId: String?, onBack: () -> 
                     )
                 }
                 if (inputs.isEmpty()) {
-                    Text("Aucune entrée HDMI détectée", fontSize = 10.sp, color = LumenColors.Muted)
+                    Text(stringResource(R.string.assign_no_input), fontSize = 10.sp, color = LumenColors.Muted)
                 }
             }
 
@@ -136,7 +137,9 @@ fun AssignInputScreen(vm: MainViewModel, initialInputId: String?, onBack: () -> 
                     .fillMaxHeight()
                     .verticalScroll(rememberScrollState()),
             ) {
-                SectionLabel("Type d'appareil pour ${selectedInput?.portLabel ?: "l'entrée"}")
+                SectionLabel(
+                    selectedInput?.let { stringResource(R.string.assign_type_for, it.portLabel) } ?: stringResource(R.string.assign_type),
+                )
                 Spacer(Modifier.height(10.dp))
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(6),
@@ -154,7 +157,7 @@ fun AssignInputScreen(vm: MainViewModel, initialInputId: String?, onBack: () -> 
                 }
 
                 Spacer(Modifier.height(16.dp))
-                SectionLabel("Aperçu et options")
+                SectionLabel(stringResource(R.string.assign_preview))
                 Spacer(Modifier.height(10.dp))
 
                 Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.Top) {
@@ -162,41 +165,41 @@ fun AssignInputScreen(vm: MainViewModel, initialInputId: String?, onBack: () -> 
                         if (selectedInput != null) {
                             SourceTile(input = selectedInput, assignment = draft, locked = false, onClick = { pickingImage = true }, onLongClick = {}, width = 192.dp)
                         }
-                        SectionLabel("Image de la tuile")
+                        SectionLabel(stringResource(R.string.tile_image))
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             PillButton(
-                                text = "Initiales",
+                                text = stringResource(R.string.assign_initials),
                                 selected = !draft.hasImage,
                                 onClick = { draft = draft.copy(imagePath = "") },
                             )
                             PillButton(
-                                text = if (draft.hasImage) "Changer…" else "Mon image…",
+                                text = stringResource(if (draft.hasImage) R.string.assign_change_image else R.string.assign_my_image),
                                 selected = draft.hasImage,
                                 onClick = { pickingImage = true },
                             )
                         }
                         Text(
-                            "Image 16:9 conseillée (ex. 1920×1080) : elle remplit toute la tuile.",
+                            stringResource(R.string.assign_image_hint),
                             fontSize = 8.sp,
                             color = LumenColors.Muted,
                         )
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        NameField(value = draft.customName, placeholder = draft.type.label, onValueChange = { draft = draft.copy(customName = it) })
+                        NameField(value = draft.customName, placeholder = stringResource(draft.type.labelRes), onValueChange = { draft = draft.copy(customName = it) })
                         ToggleRow(
-                            title = "Allumer la console via HDMI-CEC quand je choisis la tuile",
+                            title = stringResource(R.string.assign_cec_wake),
                             subtitle = null,
                             checked = draft.cecWake,
                             onToggle = { draft = draft.copy(cecWake = it) },
                         )
                         ToggleRow(
-                            title = "Passer le téléviseur en mode Jeu sur cette entrée",
-                            subtitle = "À venir : dépend d'un réglage image Sony accessible par intent",
+                            title = stringResource(R.string.assign_game_mode),
+                            subtitle = stringResource(R.string.assign_game_mode_desc),
                             checked = draft.gameMode,
                             onToggle = { draft = draft.copy(gameMode = it) },
                         )
                         ToggleRow(
-                            title = "Masquer cette entrée en mode enfants",
+                            title = stringResource(R.string.assign_hide_kids),
                             subtitle = null,
                             checked = draft.hideInKids,
                             onToggle = { draft = draft.copy(hideInKids = it) },
@@ -216,7 +219,11 @@ fun AssignInputScreen(vm: MainViewModel, initialInputId: String?, onBack: () -> 
         }
 
         Spacer(Modifier.height(12.dp))
-        HintBar("OK" to "Choisir", "Retour" to "Annuler", trailing = "Les appareils reconnus par HDMI-CEC sont proposés en premier.")
+        HintBar(
+            stringResource(R.string.hint_key_ok) to stringResource(R.string.common_choose),
+            stringResource(R.string.hint_back) to stringResource(R.string.action_cancel),
+            trailing = stringResource(R.string.assign_hint_cec),
+        )
     }
 
     if (pickingImage) {
@@ -255,9 +262,9 @@ private fun InputRow(input: HdmiInput, assignment: InputAssignment?, selected: B
                 Text(input.portLabel, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
                 Text(
                     text = when {
-                        input.cecDeviceName != null -> "${input.cecDeviceName} · détecté via HDMI-CEC"
-                        input.isDemo -> "Port fictif (mode démo)"
-                        else -> "Aucun appareil détecté"
+                        input.cecDeviceName != null -> stringResource(R.string.assign_detected_cec, input.cecDeviceName)
+                        input.isDemo -> stringResource(R.string.assign_demo_port)
+                        else -> stringResource(R.string.assign_no_device)
                     },
                     fontSize = 9.sp,
                     color = LumenColors.Muted,
@@ -269,7 +276,7 @@ private fun InputRow(input: HdmiInput, assignment: InputAssignment?, selected: B
             if (assignment != null && assignment.hasImage) {
                 AsyncImage(
                     model = File(assignment.imagePath),
-                    contentDescription = assignment.displayName,
+                    contentDescription = assignment.displayName(LocalContext.current.resources),
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .width(50.dp)
@@ -294,7 +301,7 @@ private fun InputRow(input: HdmiInput, assignment: InputAssignment?, selected: B
                         .border(1.dp, LumenColors.Border, RoundedCornerShape(6.dp)),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text("Libre", fontSize = 8.sp, fontWeight = FontWeight.SemiBold, color = LumenColors.Muted)
+                    Text(stringResource(R.string.assign_free), fontSize = 8.sp, fontWeight = FontWeight.SemiBold, color = LumenColors.Muted)
                 }
             }
         }
@@ -329,7 +336,7 @@ private fun DeviceChip(type: DeviceType, selected: Boolean, onClick: () -> Unit)
                 verticalArrangement = Arrangement.Center,
             ) {
                 Text(type.initials, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                Text(type.label, fontSize = 7.sp, fontWeight = FontWeight.Medium, color = Color.White, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(stringResource(type.labelRes), fontSize = 7.sp, fontWeight = FontWeight.Medium, color = Color.White, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (selected) {
                 Box(
@@ -340,18 +347,18 @@ private fun DeviceChip(type: DeviceType, selected: Boolean, onClick: () -> Unit)
                         .background(Color.White, CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Icons.Filled.Check, contentDescription = "Choisi", tint = if (isOther) Color.Black else type.color, modifier = Modifier.size(9.dp))
+                    Icon(Icons.Filled.Check, contentDescription = stringResource(R.string.common_selected), tint = if (isOther) Color.Black else type.color, modifier = Modifier.size(9.dp))
                 }
             }
         }
     }
 }
 
-/** Champ "Nom affiché" (clavier à l'écran de la TV). */
+/** Champ « Nom affiché » (clavier à l'écran de la TV). */
 @Composable
 private fun NameField(value: String, placeholder: String, onValueChange: (String) -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text("Nom affiché", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = LumenColors.Muted, modifier = Modifier.width(80.dp))
+        Text(stringResource(R.string.assign_display_name), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = LumenColors.Muted, modifier = Modifier.width(80.dp))
         BasicTextField(
             value = value,
             onValueChange = onValueChange,

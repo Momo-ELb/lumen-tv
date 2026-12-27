@@ -1,5 +1,6 @@
 package be.lumen.tv.ui.home
 
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -70,7 +71,8 @@ fun SourceTile(
 ) {
     val type = assignment?.type ?: DeviceType.guessFromCec(input.cecDeviceName) ?: DeviceType.OTHER
     val unassigned = stringResource(R.string.input_unassigned)
-    val name = assignment?.displayName ?: input.cecDeviceName ?: if (type == DeviceType.OTHER) unassigned else type.label
+    val res = LocalContext.current.resources
+    val name = assignment?.displayName(res) ?: input.cecDeviceName ?: if (type == DeviceType.OTHER) unassigned else res.getString(type.labelRes)
     val color = if (assignment == null && type == DeviceType.OTHER) LumenColors.CardAlt else type.color
     val image = assignment?.imagePath?.takeIf { it.isNotBlank() }?.let { File(it) }?.takeIf { it.exists() }
     val description = "${input.portLabel} · $name" +

@@ -852,7 +852,7 @@ class MainViewModel @Inject constructor(
                 val mapping = KeyMapping(code, event.scanCode)
                 if (settings.value.keyMappings.none { it.id == mapping.id }) upsertMapping(mapping)
                 _remapSelected.value = mapping.id
-                toast(str(R.string.toast_learned, KeyNames.label(code, event.scanCode)))
+                toast(str(R.string.toast_learned, KeyNames.label(getApplication<Application>().resources, code, event.scanCode)))
             }
         }
     }

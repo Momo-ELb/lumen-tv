@@ -42,8 +42,8 @@ android {
         applicationId = "be.lumen.tv"
         minSdk = 26          // Android 8.0 — les Bravia 2019 (AG9) sont sous Android 8/9/10
         targetSdk = 36       // exigence Google Play 2026
-        versionCode = 6
-        versionName = "0.4.0"
+        versionCode = 7
+        versionName = "0.4.1"
         testInstrumentationRunner = "be.lumen.tv.HiltTestRunner"
     }
 

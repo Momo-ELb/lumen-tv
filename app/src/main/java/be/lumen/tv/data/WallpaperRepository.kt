@@ -1,5 +1,6 @@
 package be.lumen.tv.data
 
+import java.util.Locale
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -25,7 +26,10 @@ class WallpaperRepository @Inject constructor(@ApplicationContext private val co
                 val o = arr.getJSONObject(i)
                 BuiltInWallpaper(
                     id = o.getString("id"),
-                    title = o.getString("title"),
+                    // Titre traduit ({"en","fr","nl"}) dans la langue de la TV, l'anglais à défaut.
+                    title = o.optJSONObject("title")?.let { t ->
+                        t.optString(Locale.getDefault().language).ifBlank { t.optString("en") }
+                    } ?: o.getString("title"),
                     url = o.getString("url"),
                     author = o.optString("author", ""),
                     page = o.optString("page", ""),

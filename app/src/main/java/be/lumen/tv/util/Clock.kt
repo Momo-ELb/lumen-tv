@@ -1,5 +1,6 @@
 package be.lumen.tv.util
 
+import android.text.format.DateFormat
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.produceState
@@ -11,7 +12,14 @@ import java.util.Locale
 data class ClockValue(val time: String, val date: String)
 
 private val timeFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm", Locale.getDefault())
-private val dateFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.getDefault())
+private val dateFormat: DateTimeFormatter = longDateFormat(Locale.getDefault())
+
+/**
+ * Jour et date dans l'ordre de la langue : « samedi 27 décembre », « zaterdag 27 december »,
+ * « Saturday, December 27 ».
+ */
+fun longDateFormat(locale: Locale): DateTimeFormatter =
+    DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "EEEEdMMMM"), locale)
 
 private fun now(): ClockValue {
     val now = LocalDateTime.now()

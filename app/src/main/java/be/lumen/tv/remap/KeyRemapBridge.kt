@@ -1,5 +1,7 @@
 package be.lumen.tv.remap
 
+import be.lumen.tv.R
+import android.content.res.Resources
 import android.content.ComponentName
 import android.content.Context
 import android.provider.Settings
@@ -69,39 +71,49 @@ object KeyNames {
         keyCode == KeyEvent.KEYCODE_VOLUME_MUTE ||
         keyCode in media
 
-    fun label(keyCode: Int, scanCode: Int): String = when (keyCode) {
-        KeyEvent.KEYCODE_HOME -> "Accueil (Home)"
-        KeyEvent.KEYCODE_TV_INPUT -> "Entrée (Input)"
-        KeyEvent.KEYCODE_PROG_RED -> "Bouton rouge"
-        KeyEvent.KEYCODE_PROG_GREEN -> "Bouton vert"
-        KeyEvent.KEYCODE_PROG_YELLOW -> "Bouton jaune"
-        KeyEvent.KEYCODE_PROG_BLUE -> "Bouton bleu"
-        KeyEvent.KEYCODE_GUIDE -> "Guide"
-        KeyEvent.KEYCODE_INFO -> "Info"
-        KeyEvent.KEYCODE_SETTINGS -> "Paramètres"
-        KeyEvent.KEYCODE_TV -> "TV"
-        KeyEvent.KEYCODE_MENU -> "Menu"
-        KeyEvent.KEYCODE_CAPTIONS -> "Sous-titres"
-        KeyEvent.KEYCODE_SEARCH, KeyEvent.KEYCODE_ASSIST, KeyEvent.KEYCODE_VOICE_ASSIST -> "Assistant / micro"
-        KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> "Lecture / pause"
-        KeyEvent.KEYCODE_MEDIA_PLAY -> "Lecture"
-        KeyEvent.KEYCODE_MEDIA_PAUSE -> "Pause"
-        KeyEvent.KEYCODE_MEDIA_STOP -> "Stop"
-        KeyEvent.KEYCODE_MEDIA_REWIND -> "Retour rapide"
-        KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> "Avance rapide"
-        KeyEvent.KEYCODE_MEDIA_PREVIOUS -> "Précédent"
-        KeyEvent.KEYCODE_MEDIA_NEXT -> "Suivant"
-        KeyEvent.KEYCODE_CHANNEL_UP -> "Chaîne +"
-        KeyEvent.KEYCODE_CHANNEL_DOWN -> "Chaîne −"
-        KeyEvent.KEYCODE_VOLUME_UP -> "Volume +"
-        KeyEvent.KEYCODE_VOLUME_DOWN -> "Volume −"
-        KeyEvent.KEYCODE_VOLUME_MUTE -> "Muet"
-        KeyEvent.KEYCODE_UNKNOWN -> "Touche spéciale (code $scanCode)"
-        in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 -> "Chiffre ${keyCode - KeyEvent.KEYCODE_0}"
-        else -> KeyEvent.keyCodeToString(keyCode)
-            .removePrefix("KEYCODE_")
-            .replace('_', ' ')
-            .lowercase()
-            .replaceFirstChar { it.uppercase() }
+    /** Nom de la touche dans la langue de la TV. */
+    fun label(res: Resources, keyCode: Int, scanCode: Int): String {
+        val named = names[keyCode]
+        return when {
+            named != null -> res.getString(named)
+            keyCode == KeyEvent.KEYCODE_UNKNOWN -> res.getString(R.string.key_special, scanCode)
+            keyCode in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 -> res.getString(R.string.key_digit, keyCode - KeyEvent.KEYCODE_0)
+            else -> KeyEvent.keyCodeToString(keyCode)
+                .removePrefix("KEYCODE_")
+                .replace('_', ' ')
+                .lowercase()
+                .replaceFirstChar { it.uppercase() }
+        }
     }
+
+    private val names: Map<Int, Int> = mapOf(
+        KeyEvent.KEYCODE_HOME to R.string.key_home,
+        KeyEvent.KEYCODE_TV_INPUT to R.string.key_input,
+        KeyEvent.KEYCODE_PROG_RED to R.string.key_red,
+        KeyEvent.KEYCODE_PROG_GREEN to R.string.key_green,
+        KeyEvent.KEYCODE_PROG_YELLOW to R.string.key_yellow,
+        KeyEvent.KEYCODE_PROG_BLUE to R.string.key_blue,
+        KeyEvent.KEYCODE_GUIDE to R.string.key_guide,
+        KeyEvent.KEYCODE_INFO to R.string.key_info,
+        KeyEvent.KEYCODE_SETTINGS to R.string.key_settings,
+        KeyEvent.KEYCODE_TV to R.string.key_tv,
+        KeyEvent.KEYCODE_MENU to R.string.key_menu,
+        KeyEvent.KEYCODE_CAPTIONS to R.string.key_captions,
+        KeyEvent.KEYCODE_SEARCH to R.string.key_assistant,
+        KeyEvent.KEYCODE_ASSIST to R.string.key_assistant,
+        KeyEvent.KEYCODE_VOICE_ASSIST to R.string.key_assistant,
+        KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE to R.string.key_play_pause,
+        KeyEvent.KEYCODE_MEDIA_PLAY to R.string.key_play,
+        KeyEvent.KEYCODE_MEDIA_PAUSE to R.string.key_pause,
+        KeyEvent.KEYCODE_MEDIA_STOP to R.string.key_stop,
+        KeyEvent.KEYCODE_MEDIA_REWIND to R.string.key_rewind,
+        KeyEvent.KEYCODE_MEDIA_FAST_FORWARD to R.string.key_fast_forward,
+        KeyEvent.KEYCODE_MEDIA_PREVIOUS to R.string.key_previous,
+        KeyEvent.KEYCODE_MEDIA_NEXT to R.string.key_next,
+        KeyEvent.KEYCODE_CHANNEL_UP to R.string.key_channel_up,
+        KeyEvent.KEYCODE_CHANNEL_DOWN to R.string.key_channel_down,
+        KeyEvent.KEYCODE_VOLUME_UP to R.string.key_volume_up,
+        KeyEvent.KEYCODE_VOLUME_DOWN to R.string.key_volume_down,
+        KeyEvent.KEYCODE_VOLUME_MUTE to R.string.key_mute,
+    )
 }

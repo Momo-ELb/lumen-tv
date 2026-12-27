@@ -35,19 +35,20 @@ class PhotoUploadServer(
 
     override fun serve(session: IHTTPSession): Response {
         lastActivity = System.currentTimeMillis()
+        val language = PhoneTexts.language(session.headers["accept-language"])
         val t = session.parameters["t"]?.firstOrNull()
         if (t != token) {
-            return text(Response.Status.FORBIDDEN, "Lien expiré : rescanne le QR code affiché sur la TV.")
+            return text(Response.Status.FORBIDDEN, PhoneTexts.get("expired", language))
         }
         return try {
             when {
                 session.method == Method.GET && session.uri == "/" -> page()
-                session.method == Method.POST && session.uri == "/upload" -> receive(session)
-                else -> text(Response.Status.NOT_FOUND, "Introuvable")
+                session.method == Method.POST && session.uri == "/upload" -> receive(session, language)
+                else -> text(Response.Status.NOT_FOUND, PhoneTexts.get("not_found", language))
             }
         } catch (e: IOException) {
             Log.w(TAG, "Erreur pendant l'envoi", e)
-            text(Response.Status.INTERNAL_ERROR, "Erreur pendant l'envoi")
+            text(Response.Status.INTERNAL_ERROR, PhoneTexts.get("error", language))
         }
     }
 
@@ -57,10 +58,10 @@ class PhotoUploadServer(
         }
     }
 
-    private fun receive(session: IHTTPSession): Response {
+    private fun receive(session: IHTTPSession, language: String): Response {
         val length = session.headers["content-length"]?.toLongOrNull()
-            ?: return text(Response.Status.BAD_REQUEST, "Taille inconnue")
-        if (length <= 0 || length > MAX_BYTES) return text(Response.Status.BAD_REQUEST, "Photo trop lourde (30 Mo maximum)")
+            ?: return text(Response.Status.BAD_REQUEST, PhoneTexts.get("unknown_size", language))
+        if (length <= 0 || length > MAX_BYTES) return text(Response.Status.BAD_REQUEST, PhoneTexts.get("too_large", language))
 
         dir.mkdirs()
         val tmp = File(dir, "envoi-${System.nanoTime()}.part")
@@ -77,13 +78,13 @@ class PhotoUploadServer(
         }
         if (remaining > 0) {
             tmp.delete()
-            return text(Response.Status.BAD_REQUEST, "Envoi interrompu")
+            return text(Response.Status.BAD_REQUEST, PhoneTexts.get("interrupted", language))
         }
 
         val extension = imageExtension(tmp)
         if (extension == null) {
             tmp.delete()
-            return text(Response.Status.BAD_REQUEST, "Ce fichier n'est pas une image")
+            return text(Response.Status.BAD_REQUEST, PhoneTexts.get("not_image", language))
         }
 
         val dest = File(dir, "photo-${System.currentTimeMillis()}-${counter.incrementAndGet()}.$extension")

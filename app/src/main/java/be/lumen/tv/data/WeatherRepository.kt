@@ -1,5 +1,8 @@
 package be.lumen.tv.data
 
+import java.util.Locale
+import be.lumen.tv.R
+import androidx.annotation.StringRes
 import javax.inject.Inject
 import javax.inject.Singleton
 import be.lumen.tv.model.Weather
@@ -25,7 +28,9 @@ class WeatherRepository internal constructor(private val download: (String) -> S
 
     suspend fun geocode(city: String): Place? = withContext(Dispatchers.IO) {
         val q = URLEncoder.encode(city.trim(), "UTF-8")
-        val o = get("https://geocoding-api.open-meteo.com/v1/search?name=$q&count=1&language=fr&format=json")
+        // Nom de la ville dans la langue de la TV (Bruxelles, Brussel, Brussels).
+        val language = Locale.getDefault().language.ifBlank { "en" }
+        val o = get("https://geocoding-api.open-meteo.com/v1/search?name=$q&count=1&language=$language&format=json")
         val results = o.optJSONArray("results") ?: return@withContext null
         if (results.length() == 0) return@withContext null
         val r = results.getJSONObject(0)
@@ -44,25 +49,26 @@ class WeatherRepository internal constructor(private val download: (String) -> S
         val current = o.getJSONObject("current")
         Weather(
             temperatureC = current.getDouble("temperature_2m").roundToInt(),
-            description = describe(current.optInt("weather_code", -1)),
+            labelRes = describe(current.optInt("weather_code", -1)),
             place = place.label,
             fetchedAt = System.currentTimeMillis(),
         )
     }
 
-    /** Codes WMO utilisés par Open-Meteo → libellé court en français. */
-    fun describe(code: Int): String = when (code) {
-        0 -> "Ciel dégagé"
-        1, 2 -> "Peu nuageux"
-        3 -> "Couvert"
-        45, 48 -> "Brouillard"
-        51, 53, 55, 56, 57 -> "Bruine"
-        61, 63, 65, 66, 67 -> "Pluie"
-        71, 73, 75, 77 -> "Neige"
-        80, 81, 82 -> "Averses"
-        85, 86 -> "Averses de neige"
-        95, 96, 99 -> "Orage"
-        else -> ""
+    /** Codes WMO utilisés par Open-Meteo → libellé court (strings.xml), 0 si inconnu. */
+    @StringRes
+    fun describe(code: Int): Int = when (code) {
+        0 -> R.string.weather_clear
+        1, 2 -> R.string.weather_partly_cloudy
+        3 -> R.string.weather_overcast
+        45, 48 -> R.string.weather_fog
+        51, 53, 55, 56, 57 -> R.string.weather_drizzle
+        61, 63, 65, 66, 67 -> R.string.weather_rain
+        71, 73, 75, 77 -> R.string.weather_snow
+        80, 81, 82 -> R.string.weather_showers
+        85, 86 -> R.string.weather_snow_showers
+        95, 96, 99 -> R.string.weather_thunderstorm
+        else -> 0
     }
 
     private fun get(url: String): JSONObject = JSONObject(download(url))

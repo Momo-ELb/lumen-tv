@@ -86,12 +86,12 @@ class ScreensTest : LumenAppTest() {
 
     @Test
     fun image_de_tuile_depuis_le_telephone_ou_la_tv() {
-        listOf("Depuis mon téléphone", "Sur la TV / USB").forEach { tab ->
+        listOf(driver.string(R.string.common_from_phone), driver.string(R.string.common_on_tv)).forEach { tab ->
             driver.pressEverything(TestTags.TILE_PICKER, rich) {
-                // HDMI 2 a déjà une image : le bouton s'appelle « Changer… ».
+                // HDMI 2 a déjà une image : le bouton est « Changer… » et non « Mon image… ».
                 vm.navigate(Screen.Assign("demo:hdmi2"))
                 compose.waitForIdle()
-                driver.press("Changer…")
+                driver.press(driver.string(R.string.assign_change_image))
                 driver.press(tab)
             }
         }
@@ -99,7 +99,7 @@ class ScreensTest : LumenAppTest() {
 
     @Test
     fun decoration_chaque_onglet() {
-        listOf("Sélection · 10 photos", "Depuis mon téléphone", "Sur la TV / USB", "Aucun fond · noir OLED").forEach { tab ->
+        listOf(R.string.deco_tab_selection, R.string.common_from_phone, R.string.common_on_tv, R.string.deco_tab_none).map { driver.string(it) }.forEach { tab ->
             driver.pressEverything(TestTags.DECORATION, rich) {
                 vm.navigate(Screen.Decoration)
                 compose.waitForIdle()
@@ -109,7 +109,7 @@ class ScreensTest : LumenAppTest() {
         driver.pressEverything(TestTags.DECORATION, rich.copy(wallpaper = WallpaperChoice.BuiltIn("montagne")), long = true) {
             vm.navigate(Screen.Decoration)
             compose.waitForIdle()
-            driver.press("Depuis mon téléphone")
+            driver.press(driver.string(R.string.common_from_phone))
         }
     }
 
@@ -128,13 +128,13 @@ class ScreensTest : LumenAppTest() {
             vm.navigate(Screen.Remap)
             vm.selectMapping(red)
             compose.waitForIdle()
-            driver.press("Appui long")
+            driver.press(driver.string(R.string.remap_long_press))
         }
         driver.pressEverything(TestTags.APP_SEARCH, rich) {
             vm.navigate(Screen.Remap)
             vm.selectMapping(red)
             compose.waitForIdle()
-            driver.press("Ouvrir une app…")
+            driver.press(driver.string(R.string.remap_open_app))
         }
     }
 

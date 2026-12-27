@@ -1,5 +1,8 @@
 package be.lumen.tv.ui.settings
 
+import be.lumen.tv.R
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import android.content.Intent
 import android.provider.Settings
 import androidx.compose.foundation.background
@@ -64,7 +67,7 @@ fun QuickSettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
     }
 
     val assignedSummary = inputs.mapNotNull { settings.assignments[it.inputId]?.type?.initials }
-        .ifEmpty { listOf("aucune assignée") }
+        .ifEmpty { listOf(stringResource(R.string.settings_none_assigned)) }
         .joinToString(" · ")
 
     Column(
@@ -74,7 +77,7 @@ fun QuickSettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
             .background(Color.Black)
             .padding(horizontal = 32.dp, vertical = 24.dp),
     ) {
-        ScreenHeader(title = "Réglages rapides", subtitle = "Raccourcis système et options du launcher.", onBack = onBack)
+        ScreenHeader(title = stringResource(R.string.quick_settings), subtitle = stringResource(R.string.settings_subtitle), onBack = onBack)
         Spacer(Modifier.height(16.dp))
 
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
@@ -86,30 +89,30 @@ fun QuickSettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                SectionLabel("Téléviseur")
-                SettingRow(title = "Wi-Fi", subtitle = "Réseau et connexion", onClick = { open(Settings.ACTION_WIFI_SETTINGS) }) { Chevron() }
-                SettingRow(title = "Bluetooth", subtitle = "Manettes, casques, télécommandes", onClick = { open(Settings.ACTION_BLUETOOTH_SETTINGS) }) { Chevron() }
-                SettingRow(title = "Son", subtitle = "Sortie audio et volume", onClick = { open(Settings.ACTION_SOUND_SETTINGS) }) { Chevron() }
-                SettingRow(title = "Affichage", subtitle = "Image, mode Jeu, HDMI", onClick = { open(Settings.ACTION_DISPLAY_SETTINGS) }) { Chevron() }
-                SettingRow(title = "Écran de veille", subtitle = "Choisir « Lumen TV » pour réutiliser ton fond d'écran", onClick = { open(Settings.ACTION_DREAM_SETTINGS) }) { Chevron() }
-                SettingRow(title = "Tous les paramètres Android TV", subtitle = null, onClick = { open(Settings.ACTION_SETTINGS) }) { Chevron() }
+                SectionLabel(stringResource(R.string.settings_tv))
+                SettingRow(title = stringResource(R.string.network_wifi), subtitle = stringResource(R.string.settings_wifi_desc), onClick = { open(Settings.ACTION_WIFI_SETTINGS) }) { Chevron() }
+                SettingRow(title = stringResource(R.string.settings_bluetooth), subtitle = stringResource(R.string.settings_bluetooth_desc), onClick = { open(Settings.ACTION_BLUETOOTH_SETTINGS) }) { Chevron() }
+                SettingRow(title = stringResource(R.string.settings_sound), subtitle = stringResource(R.string.settings_sound_desc), onClick = { open(Settings.ACTION_SOUND_SETTINGS) }) { Chevron() }
+                SettingRow(title = stringResource(R.string.settings_display), subtitle = stringResource(R.string.settings_display_desc), onClick = { open(Settings.ACTION_DISPLAY_SETTINGS) }) { Chevron() }
+                SettingRow(title = stringResource(R.string.settings_screensaver), subtitle = stringResource(R.string.settings_screensaver_desc), onClick = { open(Settings.ACTION_DREAM_SETTINGS) }) { Chevron() }
+                SettingRow(title = stringResource(R.string.settings_all_android), subtitle = null, onClick = { open(Settings.ACTION_SETTINGS) }) { Chevron() }
 
                 Spacer(Modifier.height(6.dp))
-                SectionLabel("Lumen TV")
-                SettingRow(title = "Entrées HDMI", subtitle = assignedSummary, onClick = { vm.navigate(Screen.Assign(null)) }) { Chevron() }
-                SettingRow(title = "Décoration", subtitle = "Fond d'écran, assombrissement, rotation", onClick = { vm.navigate(Screen.Decoration) }) { Chevron() }
+                SectionLabel(stringResource(R.string.app_name))
+                SettingRow(title = stringResource(R.string.settings_hdmi_inputs), subtitle = assignedSummary, onClick = { vm.navigate(Screen.Assign(null)) }) { Chevron() }
+                SettingRow(title = stringResource(R.string.decoration), subtitle = stringResource(R.string.settings_decoration_desc), onClick = { vm.navigate(Screen.Decoration) }) { Chevron() }
                 SettingRow(
-                    title = "Touches de la télécommande",
+                    title = stringResource(R.string.settings_remap),
                     subtitle = when (val n = settings.keyMappings.count { it.isActive }) {
-                        0 -> "Remapper Home, les touches de couleur, Input…"
-                        1 -> "1 touche remappée"
-                        else -> "$n touches remappées"
+                        0 -> stringResource(R.string.settings_remap_none)
+                        else -> pluralStringResource(R.plurals.settings_remap_count, n, n)
                     },
                     onClick = { vm.navigate(Screen.Remap) },
                 ) { Chevron() }
                 WeatherCityRow(
                     city = settings.weatherCity,
-                    status = weather?.let { "${it.temperatureC} °C à ${it.place}" } ?: "Météo indisponible (connexion ou ville inconnue)",
+                    status = weather?.let { stringResource(R.string.settings_weather_status, it.temperatureC, it.place) }
+                        ?: stringResource(R.string.settings_weather_unavailable),
                     onApply = { vm.setWeatherCity(it) },
                 )
             }
@@ -122,37 +125,36 @@ fun QuickSettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                SectionLabel("Options")
+                SectionLabel(stringResource(R.string.settings_options))
                 ToggleRow(
-                    title = "Mode enfants",
-                    subtitle = if (settings.kidsPin.isBlank()) "Favoris uniquement, entrées masquées cachées · un code sera demandé"
-                    else "Favoris uniquement, entrées masquées cachées · code requis pour quitter",
+                    title = stringResource(R.string.settings_kids),
+                    subtitle = stringResource(if (settings.kidsPin.isBlank()) R.string.settings_kids_desc_new else R.string.settings_kids_desc),
                     checked = settings.kidsMode,
                     onToggle = { vm.requestKidsMode(it) },
                 )
                 SettingRow(
-                    title = if (settings.kidsPin.isBlank()) "Définir le code parental" else "Modifier le code parental",
-                    subtitle = "4 chiffres, tapés avec la télécommande",
+                    title = stringResource(if (settings.kidsPin.isBlank()) R.string.settings_pin_set else R.string.settings_pin_change),
+                    subtitle = stringResource(R.string.settings_pin_desc),
                     onClick = { vm.changePin() },
                 ) { Chevron() }
                 if (settings.kidsPin.isNotBlank()) {
-                    SettingRow(title = "Supprimer le code parental", subtitle = "Désactive aussi le mode enfants", onClick = { vm.removePin() }) { Chevron() }
+                    SettingRow(title = stringResource(R.string.settings_pin_remove), subtitle = stringResource(R.string.settings_pin_remove_desc), onClick = { vm.removePin() }) { Chevron() }
                 }
                 ToggleRow(
-                    title = "Protection OLED",
-                    subtitle = "Atténuation et pixel shift après 2 min sans télécommande",
+                    title = stringResource(R.string.common_oled),
+                    subtitle = stringResource(R.string.common_oled_desc),
                     checked = settings.oledProtection,
                     onToggle = { vm.setOledProtection(it) },
                 )
                 ToggleRow(
-                    title = "Bannières des apps",
-                    subtitle = "Désactivé : tuiles sobres avec icône et nom",
+                    title = stringResource(R.string.settings_banners),
+                    subtitle = stringResource(R.string.settings_banners_desc),
                     checked = settings.appBanners,
                     onToggle = { vm.setAppBanners(it) },
                 )
                 ToggleRow(
-                    title = "Afficher aussi les apps non TV",
-                    subtitle = "Apps installées en sideload que le launcher Google cache",
+                    title = stringResource(R.string.settings_non_tv),
+                    subtitle = stringResource(R.string.settings_non_tv_desc),
                     checked = settings.showNonLeanback,
                     onToggle = { vm.setShowNonLeanback(it) },
                 )
@@ -164,9 +166,9 @@ fun QuickSettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
                         .background(LumenColors.Card, RoundedCornerShape(8.dp))
                         .padding(12.dp),
                 ) {
-                    Text("Lumen TV ${BuildConfig.VERSION_NAME}", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                    Text(stringResource(R.string.settings_version, BuildConfig.VERSION_NAME), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
                     Text(
-                        "Touches 1–4 de la télécommande = HDMI 1–4 depuis l'accueil. Appui long sur une tuile = modifier. Appui long sur une app = favoris, déplacer, infos.",
+                        stringResource(R.string.settings_about),
                         fontSize = 9.sp,
                         color = LumenColors.Muted,
                     )
@@ -175,7 +177,10 @@ fun QuickSettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
         }
 
         Spacer(Modifier.height(10.dp))
-        HintBar("OK" to "Ouvrir", "Retour" to "Fermer")
+        HintBar(
+            stringResource(R.string.hint_key_ok) to stringResource(R.string.hint_open),
+            stringResource(R.string.hint_back) to stringResource(R.string.common_close),
+        )
     }
 }
 
@@ -195,7 +200,7 @@ private fun WeatherCityRow(city: String, status: String, onApply: (String) -> Un
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Text("Ville pour la météo", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+        Text(stringResource(R.string.settings_weather_city), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
         Text(status, fontSize = 9.sp, color = LumenColors.Muted)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             BasicTextField(
@@ -217,12 +222,12 @@ private fun WeatherCityRow(city: String, status: String, onApply: (String) -> Un
                             .padding(horizontal = 10.dp),
                         contentAlignment = Alignment.CenterStart,
                     ) {
-                        if (value.isEmpty()) Text("Ex. Bruxelles, Anvers, Liège", fontSize = 11.sp, color = LumenColors.Muted)
+                        if (value.isEmpty()) Text(stringResource(R.string.settings_weather_placeholder), fontSize = 11.sp, color = LumenColors.Muted)
                         inner()
                     }
                 },
             )
-            PillButton(text = "Appliquer", onClick = { onApply(value) })
+            PillButton(text = stringResource(R.string.common_apply), onClick = { onApply(value) })
         }
     }
 }

@@ -85,8 +85,6 @@ class ModelsTest {
     fun inputAssignment_json_roundTrip() {
         val assignment = InputAssignment(DeviceType.SW2, "Switch 2 du salon", cecWake = false, gameMode = true, hideInKids = true)
         assertEquals(assignment, InputAssignment.fromJson(assignment.toJson()))
-        assertEquals("Switch 2 du salon", assignment.displayName)
-        assertEquals("Nintendo Switch 2", InputAssignment(DeviceType.SW2).displayName)
     }
 
     @Test

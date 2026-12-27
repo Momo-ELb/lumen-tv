@@ -1,5 +1,8 @@
 package be.lumen.tv.ui.assign
 
+import be.lumen.tv.R
+import androidx.annotation.StringRes
+import androidx.compose.ui.res.stringResource
 import be.lumen.tv.ui.TestTags
 import androidx.compose.ui.platform.testTag
 import android.Manifest
@@ -60,9 +63,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 
-private enum class PickerTab(val label: String) {
-    PHONE("Depuis mon téléphone"),
-    TV("Sur la TV / USB"),
+private enum class PickerTab(@StringRes val labelRes: Int) {
+    PHONE(R.string.common_from_phone),
+    TV(R.string.common_on_tv),
 }
 
 /**
@@ -118,13 +121,13 @@ fun TileImagePicker(vm: MainViewModel, onPick: (String) -> Unit) {
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text("Image de la tuile", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White)
-            Text("Choisis une image 16:9 (ex. 1920×1080) : elle remplit toute la tuile. Retour pour annuler.", fontSize = 9.sp, color = LumenColors.Muted)
+            Text(stringResource(R.string.tile_image), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            Text(stringResource(R.string.tile_picker_hint), fontSize = 9.sp, color = LumenColors.Muted)
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PickerTab.values().forEachIndexed { index, t ->
                     PillButton(
-                        text = t.label,
+                        text = stringResource(t.labelRes),
                         selected = tab == t,
                         onClick = { tab = t },
                         modifier = if (index == 0) Modifier.focusRequester(firstTab) else Modifier,
@@ -146,36 +149,36 @@ fun TileImagePicker(vm: MainViewModel, onPick: (String) -> Unit) {
                             is UploadState.Ready -> {
                                 QrImage(text = state.url, modifier = Modifier.size(104.dp))
                                 Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                    Text("1. Téléphone sur le même Wi-Fi que la TV", fontSize = 11.sp, color = Color.White)
-                                    Text("2. Scanne ce code et choisis l'image de la console", fontSize = 11.sp, color = Color.White)
-                                    Text("3. Elle s'applique à la tuile dès qu'elle arrive", fontSize = 11.sp, color = Color.White)
+                                    Text(stringResource(R.string.tile_step1), fontSize = 11.sp, color = Color.White)
+                                    Text(stringResource(R.string.tile_step2), fontSize = 11.sp, color = Color.White)
+                                    Text(stringResource(R.string.tile_step3), fontSize = 11.sp, color = Color.White)
                                     Text(state.url, fontSize = 8.sp, color = LumenColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
                             is UploadState.Error -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(state.message, fontSize = 11.sp, color = LumenColors.Standby)
-                                PillButton(text = "Réessayer", onClick = { vm.startUploadServer(UploadTarget.TILE) })
+                                PillButton(text = stringResource(R.string.common_retry), onClick = { vm.startUploadServer(UploadTarget.TILE) })
                             }
                             UploadState.Stopped -> PillButton(
-                                text = "Relancer l'envoi",
+                                text = stringResource(R.string.tile_restart),
                                 primary = true,
                                 onClick = { vm.startUploadServer(UploadTarget.TILE) },
                             )
                         }
                     }
                     if (tileImages.isNotEmpty()) {
-                        SectionLabel("Images déjà envoyées")
+                        SectionLabel(stringResource(R.string.tile_already_sent))
                         ImageGrid(models = tileImages, onPick = { model -> onPick((model as File).absolutePath) })
                     }
                 }
                 PickerTab.TV -> {
                     if (!hasPermission) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Lumen TV a besoin d'accéder aux images de la TV pour les afficher ici.", fontSize = 10.sp, color = LumenColors.Muted)
-                            PillButton(text = "Autoriser l'accès aux images", primary = true, onClick = { permissionLauncher.launch(permission) })
+                            Text(stringResource(R.string.tile_permission), fontSize = 10.sp, color = LumenColors.Muted)
+                            PillButton(text = stringResource(R.string.common_allow_images), primary = true, onClick = { permissionLauncher.launch(permission) })
                         }
                     } else if (localImages.isEmpty()) {
-                        Text("Aucune image trouvée. Copie l'image dans le dossier Pictures de la TV ou branche une clé USB.", fontSize = 10.sp, color = LumenColors.Muted)
+                        Text(stringResource(R.string.tile_empty), fontSize = 10.sp, color = LumenColors.Muted)
                     } else {
                         ImageGrid(
                             models = localImages,

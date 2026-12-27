@@ -224,7 +224,7 @@ fun WidgetsRow(
                             Text(stringResource(R.string.widget_weather_none), fontSize = 9.sp, color = LumenColors.Light, maxLines = 2)
                         } else {
                             Text("${w.temperatureC} °C", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                            Text("${w.description} · ${w.place}", fontSize = 9.sp, color = LumenColors.Light, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(if (w.labelRes != 0) "${stringResource(w.labelRes)} · ${w.place}" else w.place, fontSize = 9.sp, color = LumenColors.Light, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                     WidgetKind.SYSTEM -> {

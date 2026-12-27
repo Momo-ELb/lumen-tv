@@ -1,5 +1,9 @@
 package be.lumen.tv.ui.decoration
 
+import be.lumen.tv.R
+import androidx.annotation.StringRes
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import be.lumen.tv.ui.TestTags
 import androidx.compose.ui.platform.testTag
 import android.Manifest
@@ -71,11 +75,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 
-private enum class DecoTab(val label: String) {
-    SELECTION("Sélection · 10 photos"),
-    PHONE("Depuis mon téléphone"),
-    LOCAL("Sur la TV / USB"),
-    NONE("Aucun fond · noir OLED"),
+private enum class DecoTab(@StringRes val labelRes: Int) {
+    SELECTION(R.string.deco_tab_selection),
+    PHONE(R.string.common_from_phone),
+    LOCAL(R.string.common_on_tv),
+    NONE(R.string.deco_tab_none),
 }
 
 /** Écran Décoration : fond d'écran (catalogue, photos du téléphone, images locales) et options. */
@@ -119,17 +123,17 @@ fun DecorationScreen(vm: MainViewModel, onBack: () -> Unit) {
             .padding(horizontal = 32.dp, vertical = 24.dp),
     ) {
         ScreenHeader(
-            title = "Décoration",
-            subtitle = "Choisis le fond de l'accueil. L'image est assombrie pour garder les tuiles lisibles et s'atténue sur OLED.",
+            title = stringResource(R.string.decoration),
+            subtitle = stringResource(R.string.deco_subtitle),
             onBack = onBack,
-            trailing = { PillButton(text = "Appliquer", primary = true, onClick = onBack) },
+            trailing = { PillButton(text = stringResource(R.string.common_apply), primary = true, onClick = onBack) },
         )
 
         Spacer(Modifier.height(14.dp))
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             DecoTab.values().forEach { t ->
-                PillButton(text = t.label, selected = tab == t, onClick = { tab = t })
+                PillButton(text = stringResource(t.labelRes), selected = tab == t, onClick = { tab = t })
             }
         }
 
@@ -165,14 +169,14 @@ fun DecorationScreen(vm: MainViewModel, onBack: () -> Unit) {
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                SectionLabel("Aperçu de l'accueil")
+                SectionLabel(stringResource(R.string.deco_preview))
                 HomePreview(vm, settings.dimPercent, settings.blur)
 
                 DimRow(value = settings.dimPercent, onChange = { vm.setDim(it) })
 
                 ToggleRow(
-                    title = "Flou léger",
-                    subtitle = if (Build.VERSION.SDK_INT >= 31) null else "Disponible à partir d'Android 12",
+                    title = stringResource(R.string.deco_blur),
+                    subtitle = if (Build.VERSION.SDK_INT >= 31) null else stringResource(R.string.deco_blur_unavailable),
                     checked = settings.blur,
                     onToggle = { vm.setBlur(it) },
                 )
@@ -184,24 +188,24 @@ fun DecorationScreen(vm: MainViewModel, onBack: () -> Unit) {
                         .padding(10.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text("Changer d'image", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                    Text(stringResource(R.string.deco_rotation), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         WallpaperRotation.values().forEach { r ->
-                            PillButton(text = r.label, selected = settings.rotation == r, onClick = { vm.setRotation(r) })
+                            PillButton(text = stringResource(r.labelRes), selected = settings.rotation == r, onClick = { vm.setRotation(r) })
                         }
                     }
                 }
 
                 ToggleRow(
-                    title = "Protection OLED",
-                    subtitle = "Atténuation et pixel shift après 2 min sans télécommande",
+                    title = stringResource(R.string.common_oled),
+                    subtitle = stringResource(R.string.common_oled_desc),
                     checked = settings.oledProtection,
                     onToggle = { vm.setOledProtection(it) },
                 )
 
                 SettingRowLink(
-                    title = "Utiliser aussi en écran de veille",
-                    subtitle = "Ouvre le réglage Android TV : choisis « Lumen TV »",
+                    title = stringResource(R.string.deco_screensaver),
+                    subtitle = stringResource(R.string.deco_screensaver_desc),
                     onClick = {
                         runCatching {
                             context.startActivity(Intent(Settings.ACTION_DREAM_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -212,7 +216,10 @@ fun DecorationScreen(vm: MainViewModel, onBack: () -> Unit) {
         }
 
         Spacer(Modifier.height(10.dp))
-        HintBar("OK" to "Choisir", "Retour" to "Revenir à l'accueil")
+        HintBar(
+            stringResource(R.string.hint_key_ok) to stringResource(R.string.common_choose),
+            stringResource(R.string.hint_back) to stringResource(R.string.all_apps_back_home),
+        )
     }
 }
 
@@ -240,7 +247,7 @@ private fun SelectionTab(vm: MainViewModel, current: WallpaperChoice) {
         }
         Spacer(Modifier.height(6.dp))
         Text(
-            "10 photos libres de droits (Pexels) téléchargées à la première utilisation puis gardées en cache.",
+            stringResource(R.string.deco_catalog_note),
             fontSize = 9.sp,
             color = LumenColors.Muted,
         )
@@ -266,13 +273,13 @@ private fun PhoneTab(
                 is UploadState.Ready -> Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     QrImage(text = state.url, modifier = Modifier.size(118.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("1. Connecte ton téléphone au même Wi-Fi que la TV", fontSize = 11.sp, color = Color.White)
-                        Text("2. Scanne ce code et choisis tes photos (Google Photos compris)", fontSize = 11.sp, color = Color.White)
-                        Text("3. Elles apparaissent ici dès qu'elles arrivent", fontSize = 11.sp, color = Color.White)
+                        Text(stringResource(R.string.deco_phone_step1), fontSize = 11.sp, color = Color.White)
+                        Text(stringResource(R.string.deco_phone_step2), fontSize = 11.sp, color = Color.White)
+                        Text(stringResource(R.string.deco_phone_step3), fontSize = 11.sp, color = Color.White)
                         Text(state.url, fontSize = 8.sp, color = LumenColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         if (state.received > 0) {
                             Text(
-                                if (state.received == 1) "1 photo reçue" else "${state.received} photos reçues",
+                                pluralStringResource(R.plurals.deco_photos_received, state.received, state.received),
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = LumenColors.On,
@@ -282,17 +289,17 @@ private fun PhoneTab(
                 }
                 is UploadState.Error -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(state.message, fontSize = 11.sp, color = LumenColors.Standby)
-                    PillButton(text = "Réessayer", onClick = { vm.stopUploadServer(); vm.startUploadServer() })
+                    PillButton(text = stringResource(R.string.common_retry), onClick = { vm.stopUploadServer(); vm.startUploadServer() })
                 }
                 UploadState.Stopped -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Envoi depuis le téléphone en pause", fontSize = 11.sp, color = Color.White)
-                    PillButton(text = "Relancer", primary = true, onClick = { vm.startUploadServer() })
+                    Text(stringResource(R.string.deco_phone_paused), fontSize = 11.sp, color = Color.White)
+                    PillButton(text = stringResource(R.string.deco_phone_restart), primary = true, onClick = { vm.startUploadServer() })
                 }
             }
         }
 
         if (photos.isNotEmpty()) {
-            SectionLabel("Photos reçues · maintenir OK pour supprimer")
+            SectionLabel(stringResource(R.string.deco_received_photos))
             LazyVerticalGrid(
                 columns = GridCells.Fixed(4),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -311,7 +318,7 @@ private fun PhoneTab(
             }
         } else {
             Text(
-                "Le téléphone et la TV communiquent directement par ton Wi-Fi : aucun compte, rien ne passe par internet. L'envoi s'arrête dès que tu quittes cet onglet.",
+                stringResource(R.string.deco_phone_privacy),
                 fontSize = 9.sp,
                 color = LumenColors.Muted,
             )
@@ -336,12 +343,12 @@ private fun LocalTab(
                     .padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text("Images stockées dans la TV ou sur une clé USB", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
-                Text("Lumen TV a besoin de la permission de lecture des images pour les afficher ici.", fontSize = 9.sp, color = LumenColors.Muted)
-                PillButton(text = "Autoriser l'accès aux images", primary = true, onClick = onRequestPermission)
+                Text(stringResource(R.string.deco_local_title), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                Text(stringResource(R.string.deco_local_permission), fontSize = 9.sp, color = LumenColors.Muted)
+                PillButton(text = stringResource(R.string.common_allow_images), primary = true, onClick = onRequestPermission)
             }
         } else if (images.isEmpty()) {
-            Text("Aucune image trouvée dans la TV. Copie des photos dans le dossier Pictures ou branche une clé USB.", fontSize = 10.sp, color = LumenColors.Muted)
+            Text(stringResource(R.string.deco_local_empty), fontSize = 10.sp, color = LumenColors.Muted)
         } else {
             LazyVerticalGrid(
                 columns = GridCells.Fixed(4),
@@ -371,10 +378,10 @@ private fun NoneTab(vm: MainViewModel, current: WallpaperChoice) {
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text("Noir pur, le plus sûr pour une dalle OLED", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
-        Text("Aucune image de fond : seules les tuiles et l'horloge sont affichées.", fontSize = 9.sp, color = LumenColors.Muted)
+        Text(stringResource(R.string.deco_black_title), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+        Text(stringResource(R.string.deco_black_desc), fontSize = 9.sp, color = LumenColors.Muted)
         PillButton(
-            text = if (current == WallpaperChoice.None) "Fond noir actif" else "Utiliser le fond noir",
+            text = stringResource(if (current == WallpaperChoice.None) R.string.deco_black_active else R.string.deco_black_use),
             primary = current != WallpaperChoice.None,
             onClick = { vm.setWallpaper(WallpaperChoice.None) },
         )
@@ -422,7 +429,7 @@ private fun PhotoTile(
         }
         if (label != null) {
             Text(
-                text = if (selected) "$label · choisie" else label,
+                text = if (selected) stringResource(R.string.deco_chosen, label) else label,
                 fontSize = 9.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = Color.White,
@@ -490,7 +497,7 @@ private fun DimRow(value: Int, onChange: (Int) -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text("Assombrir l'image", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+            Text(stringResource(R.string.deco_dim), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
             Text("$value %", fontSize = 9.sp, color = LumenColors.Muted)
         }
         PillButton(text = "−", onClick = { onChange(value - 5) })

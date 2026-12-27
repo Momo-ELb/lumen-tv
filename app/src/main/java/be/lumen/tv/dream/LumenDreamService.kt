@@ -1,5 +1,6 @@
 package be.lumen.tv.dream
 
+import be.lumen.tv.util.longDateFormat
 import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Handler
@@ -46,8 +47,8 @@ class LumenDreamService : DreamService() {
     private lateinit var clock: TextView
     private lateinit var date: TextView
 
-    private val timeFormat = DateTimeFormatter.ofPattern("HH:mm", Locale.FRENCH)
-    private val dateFormat = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.FRENCH)
+    private val timeFormat = DateTimeFormatter.ofPattern("HH:mm", Locale.getDefault())
+    private val dateFormat = longDateFormat(Locale.getDefault())
 
     private val tick = object : Runnable {
         override fun run() {

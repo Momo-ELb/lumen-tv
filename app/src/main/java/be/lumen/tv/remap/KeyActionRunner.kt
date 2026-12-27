@@ -1,5 +1,6 @@
 package be.lumen.tv.remap
 
+import be.lumen.tv.R
 import android.accessibilityservice.AccessibilityService
 import android.content.Context
 import android.content.Intent
@@ -39,18 +40,18 @@ class KeyActionRunner(
             KeyAction.NextInput -> nextInput(settings)
             KeyAction.Mute -> audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_TOGGLE_MUTE, AudioManager.FLAG_SHOW_UI)
             KeyAction.AndroidSettings -> if (settings.kidsMode) {
-                toast("Bloqué en mode enfants")
+                toast(str(R.string.toast_kids_blocked))
             } else {
                 start(Intent(Settings.ACTION_SETTINGS))
             }
             KeyAction.Block -> Unit
             is KeyAction.Hdmi -> {
                 val input = inputs.inputs.value.firstOrNull { it.portNumber == action.port }
-                if (input == null) toast("HDMI ${action.port} introuvable") else switchTo(input, settings)
+                if (input == null) toast(str(R.string.toast_input_missing, "HDMI ${action.port}")) else switchTo(input, settings)
             }
             is KeyAction.OpenApp -> when {
-                settings.kidsMode && action.packageName !in settings.kidsAllowedApps -> toast("Bloqué en mode enfants")
-                !apps.launchPackage(action.packageName) -> toast("${action.appLabel} n'est plus installée")
+                settings.kidsMode && action.packageName !in settings.kidsAllowedApps -> toast(str(R.string.toast_kids_blocked))
+                !apps.launchPackage(action.packageName) -> toast(str(R.string.toast_not_installed, action.appLabel))
             }
         }
     }
@@ -86,7 +87,7 @@ class KeyActionRunner(
         }
         val list = visible.filter { settings.assignments.containsKey(it.inputId) }.ifEmpty { visible }
         if (list.isEmpty()) {
-            toast("Aucune entrée HDMI")
+            toast(str(R.string.toast_no_input))
             return
         }
         val index = list.indexOfFirst { it.portNumber == lastPort }
@@ -97,16 +98,18 @@ class KeyActionRunner(
     private fun switchTo(input: HdmiInput, settings: AppSettings) {
         val assignment = settings.assignments[input.inputId]
         if (settings.kidsMode && assignment?.hideInKids == true) {
-            toast("Bloqué en mode enfants")
+            toast(str(R.string.toast_kids_blocked))
             return
         }
         lastPort = input.portNumber
         if (inputs.switchTo(input)) {
-            toast(listOfNotNull(input.portLabel, assignment?.displayName ?: input.cecDeviceName).joinToString(" · "))
+            toast(listOfNotNull(input.portLabel, assignment?.displayName(context.resources) ?: input.cecDeviceName).joinToString(" · "))
         } else {
-            toast(if (input.isDemo) "Mode démo : aucune entrée HDMI réelle" else "Impossible de basculer sur ${input.portLabel}")
+            toast(if (input.isDemo) str(R.string.toast_demo_input) else str(R.string.toast_switch_failed, input.portLabel))
         }
     }
+
+    private fun str(id: Int, vararg args: Any): String = context.getString(id, *args)
 
     private fun start(intent: Intent) {
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

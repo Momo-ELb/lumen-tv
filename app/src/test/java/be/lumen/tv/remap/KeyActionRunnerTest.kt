@@ -1,5 +1,6 @@
 package be.lumen.tv.remap
 
+import be.lumen.tv.R
 import android.app.Application
 import android.content.Intent
 import android.provider.Settings
@@ -62,16 +63,16 @@ class KeyActionRunnerTest {
         assertEquals(Settings.ACTION_SETTINGS, nextStarted()?.action)
         runner.run(KeyAction.AndroidSettings, KeyEvent.KEYCODE_SETTINGS, AppSettings(kidsMode = true))
         assertNull(nextStarted())
-        assertTrue(ShadowToast.showedToast("Bloqué en mode enfants"))
+        assertTrue(ShadowToast.showedToast(app.getString(R.string.toast_kids_blocked)))
     }
 
     @Test
     fun entrees_hdmi_et_entree_suivante() {
         val settings = AppSettings(assignments = mapOf("demo:hdmi1" to InputAssignment(DeviceType.PS5), "demo:hdmi2" to InputAssignment(DeviceType.SW2, hideInKids = true)))
         runner.run(KeyAction.Hdmi(1), 0, settings)
-        assertTrue(ShadowToast.showedToast("Mode démo : aucune entrée HDMI réelle"))
+        assertTrue(ShadowToast.showedToast(app.getString(R.string.toast_demo_input)))
         runner.run(KeyAction.Hdmi(9), 0, settings)
-        assertTrue(ShadowToast.showedToast("HDMI 9 introuvable"))
+        assertTrue(ShadowToast.showedToast(app.getString(R.string.toast_input_missing, "HDMI 9")))
         runner.run(KeyAction.Hdmi(2), 0, settings.copy(kidsMode = true))
         runner.run(KeyAction.NextInput, 0, settings)
         runner.run(KeyAction.NextInput, 0, settings)
@@ -82,7 +83,7 @@ class KeyActionRunnerTest {
     @Test
     fun ouvrir_une_app_ou_ne_rien_faire() {
         runner.run(KeyAction.OpenApp("com.absente", "Absente"), 0, AppSettings())
-        assertTrue(ShadowToast.showedToast("Absente n'est plus installée"))
+        assertTrue(ShadowToast.showedToast(app.getString(R.string.toast_not_installed, "Absente")))
         val kids = AppSettings(kidsMode = true, homeLayout = HomeLayout.default().add(HomeContainer.Dock, HomeItem.App(Fixtures.NETFLIX)))
         runner.run(KeyAction.OpenApp(Fixtures.YOUTUBE, "YouTube"), 0, kids)
         runner.run(KeyAction.OpenApp(Fixtures.NETFLIX, "Netflix"), 0, kids)
