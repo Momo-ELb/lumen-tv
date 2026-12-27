@@ -8,7 +8,7 @@ Dernière vérification des versions : 27/12/2026.
 | # | Standard | Dans Lumen TV | État |
 |---|----------|---------------|------|
 | 1 | Kotlin | 100 % Kotlin, Kotlin 2.4.21 | Fait |
-| 2 | AGP 9.5.x, compatible R8 | AGP 9.5.3, Gradle 9.6.0, R8 (minify + shrink) sur la release | Fait |
+| 2 | AGP 9.5.x, compatible R8 | AGP 9.5.3, Gradle 9.9.4, R8 (minify + shrink) sur la release | Fait |
 | 3 | Jetpack Compose, dernière version | Compose BOM 2026.12.00, Compose for TV `tv-material` 1.1.0 | Fait |
 | 4 | Design moderne, bonnes pratiques UX | Maquettes par version, focus TV cohérent (`FocusSurface`), lisible à 3 m | Fait, à chaque version |
 | 5 | MVVM + Hilt | `@HiltAndroidApp`, `@HiltViewModel`, dépôts `@Singleton`, services `@AndroidEntryPoint` | Fait |
@@ -25,7 +25,7 @@ Dernière vérification des versions : 27/12/2026.
 
 ## Pourquoi Kotlin 2.4 et pas 2.5
 
-Kotlin 2.5.0 est sorti le 02/12/2026, mais Dagger / Hilt 2.60.1 (dernière version) lit les métadonnées Kotlin
+Kotlin 2.5.0 est sorti le 02/12/2026, mais Dagger / Hilt 2.61 (dernière version) lit les métadonnées Kotlin
 jusqu'à la 2.4. Passer en 2.5 dès qu'un Dagger compatible sort.
 
 ## Ce que Mohamed doit faire une fois

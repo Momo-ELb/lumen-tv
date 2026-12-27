@@ -14,10 +14,10 @@ chaque version.
 
 ## Stack
 
-- AGP 9.5.3 (built-in Kotlin), Gradle 9.6.0, Kotlin 2.4.21, KSP 2.3.13, versions dans `gradle/libs.versions.toml`
+- AGP 9.5.3 (built-in Kotlin), Gradle 9.9.4, Kotlin 2.4.21, KSP 2.3.16, versions dans `gradle/libs.versions.toml`
 - Jetpack Compose (BOM 2026.12.00) + **Compose for TV** (`androidx.tv:tv-material:1.1.0`), minSdk 26,
   targetSdk 36, compileSdk 37
-- **MVVM + Hilt 2.60.1** : `@HiltAndroidApp LumenTvApplication`, dépôts `@Singleton` dans `data/`,
+- **MVVM + Hilt 2.61** : `@HiltAndroidApp LumenTvApplication`, dépôts `@Singleton` dans `data/`,
   `@HiltViewModel MainViewModel`, `@AndroidEntryPoint` sur l'activity, le remappeur et l'écran de veille
 - Package `be.lumen.tv`, une seule activity, navigation par `Screen` (sealed class) dans `MainViewModel`
 - DataStore Preferences pour les réglages, Coil pour les images, org.json (pas de kotlinx-serialization)
