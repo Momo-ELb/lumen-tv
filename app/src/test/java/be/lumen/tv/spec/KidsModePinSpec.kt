@@ -12,6 +12,9 @@ import be.lumen.tv.data.SettingsRepository
 import be.lumen.tv.data.WallpaperRepository
 import be.lumen.tv.data.WeatherRepository
 import be.lumen.tv.model.AppSettings
+import be.lumen.tv.support.Fixtures
+import be.lumen.tv.support.ownedViewModel
+import androidx.lifecycle.ViewModelStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -42,6 +45,7 @@ class KidsModePinSpec {
     private lateinit var app: Application
     private lateinit var settings: SettingsRepository
     private lateinit var vm: MainViewModel
+    private val store = ViewModelStore()
 
     @Before
     fun etant_donne_un_launcher_sans_code_parental() {
@@ -49,11 +53,16 @@ class KidsModePinSpec {
         app = ApplicationProvider.getApplicationContext()
         settings = SettingsRepository(app)
         runBlocking { settings.update { AppSettings() } }
-        vm = MainViewModel(app, settings, InputsRepository(app), AppsRepository(app), WallpaperRepository(app), WeatherRepository(), DeviceStatusRepository(app))
+        vm = ownedViewModel(store) {
+            MainViewModel(app, settings, InputsRepository(app), AppsRepository(app), WallpaperRepository(app), Fixtures.weather, DeviceStatusRepository(app))
+        }
     }
 
     @After
-    fun tearDown() = Dispatchers.resetMain()
+    fun tearDown() {
+        store.clear()
+        Dispatchers.resetMain()
+    }
 
     private fun tape(code: String) = code.forEach { vm.pinDigit(it.digitToInt()) }
 

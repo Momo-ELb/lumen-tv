@@ -21,6 +21,8 @@ import be.lumen.tv.model.WallpaperRotation
 import be.lumen.tv.remap.KeyRemapBridge
 import be.lumen.tv.support.Fixtures
 import be.lumen.tv.support.RealTime
+import be.lumen.tv.support.ownedViewModel
+import androidx.lifecycle.ViewModelStore
 import be.lumen.tv.ui.Screen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -56,6 +58,7 @@ class ViewModelSpec {
     private lateinit var settings: SettingsRepository
     private lateinit var wallpapers: WallpaperRepository
     private lateinit var vm: MainViewModel
+    private val store = ViewModelStore()
 
     @Before
     fun setUp() {
@@ -68,14 +71,19 @@ class ViewModelSpec {
         vm = newViewModel()
     }
 
-    private fun newViewModel() =
-        MainViewModel(app, settings, InputsRepository(app), AppsRepository(app), wallpapers, Fixtures.weather, DeviceStatusRepository(app))
+    private fun newViewModel(): MainViewModel {
+        store.clear()
+        return ownedViewModel(store) {
+            MainViewModel(app, settings, InputsRepository(app), AppsRepository(app), wallpapers, Fixtures.weather, DeviceStatusRepository(app))
+        }
+    }
 
     @After
     fun tearDown() {
         vm.stopUploadServer()
         vm.stopLearning()
         KeyRemapBridge.connected.value = false
+        store.clear()
         Dispatchers.resetMain()
     }
 
