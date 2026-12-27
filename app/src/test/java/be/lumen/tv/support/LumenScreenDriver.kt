@@ -4,7 +4,6 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.test.hasLongClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
@@ -73,7 +72,7 @@ class LumenScreenDriver(
      * Renvoie le nombre de boutons essayés.
      */
     fun pressEverything(scope: String, state: AppSettings, long: Boolean = false, open: () -> Unit): Int {
-        val matcher: SemanticsMatcher = (if (long) hasLongClickAction() else hasClickAction()) and hasAnyAncestor(hasTestTag(scope))
+        val matcher: SemanticsMatcher = (if (long) SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick) else hasClickAction()) and hasAnyAncestor(hasTestTag(scope))
         val action = if (long) SemanticsActions.OnLongClick else SemanticsActions.OnClick
         var index = 0
         while (index < MAX_BUTTONS) {
