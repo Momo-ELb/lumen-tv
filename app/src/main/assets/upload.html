@@ -34,10 +34,10 @@
   .list { margin-top: 18px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
   .item { position: relative; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; background: #e4e4e7; }
   .item img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  .item .kind { position: absolute; left: 6px; bottom: 8px; font-size: 12px; font-weight: 700; padding: 2px 7px; border-radius: 6px;
+  .item .kind { position: absolute; inset-inline-start: 6px; bottom: 8px; font-size: 12px; font-weight: 700; padding: 2px 7px; border-radius: 6px;
                 background: rgba(0, 0, 0, .65); color: #fff; }
-  .bar { position: absolute; left: 0; bottom: 0; height: 4px; width: 0; background: #16a34a; transition: width .2s; }
-  .state { position: absolute; right: 6px; top: 6px; font-size: 12px; font-weight: 600; padding: 2px 7px;
+  .bar { position: absolute; inset-inline-start: 0; bottom: 0; height: 4px; width: 0; background: #16a34a; transition: width .2s; }
+  .state { position: absolute; inset-inline-end: 6px; top: 6px; font-size: 12px; font-weight: 600; padding: 2px 7px;
            border-radius: 6px; background: rgba(0, 0, 0, .65); color: #fff; }
   .dock { display: flex; flex-direction: column; gap: 6px; }
   .dock-row { display: flex; align-items: center; gap: 6px; background: #fff; border: 1px solid #e4e4e7; border-radius: 12px; padding: 6px 8px 6px 14px; font-weight: 600; }
@@ -98,7 +98,7 @@
   </section>
 </main>
 <script>
-  // Textes de la page dans la langue du téléphone (français, néerlandais, sinon anglais).
+  // Textes de la page dans la langue du téléphone (FR, NL, RU, ES, IT, TR, AR de droite à gauche, sinon anglais).
   const TEXTS = {
     en: {
       doc: 'Lumen TV', tabPhotos: 'Photos', tabNote: 'Note', tabHome: 'Home', tabText: 'Type',
@@ -154,12 +154,100 @@
       textTitle: 'Typen op de tv', textIntro: 'Wat je typt, verschijnt letter per letter op de tv: in de zoekfunctie of in het veld dat op de tv open staat (sleutel, adres, wachtwoord). Plakken kan ook.', typed: 'Naar de tv gestuurd',
       unavailable: 'Het tv-scherm met de QR-code is gesloten: scan hem opnieuw.',
     },
+    ru: {
+      doc: 'Lumen TV', tabPhotos: 'Фото', tabNote: 'Заметка', tabHome: 'Главный экран', tabText: 'Ввод',
+      photosTitle: 'Отправить фото на телевизор', photosIntro: 'Выберите фото в галерее, включая Google Фото. Они сразу появятся на телевизоре.',
+      photosVideosTitle: 'Отправить фото и видео', photosVideosIntro: 'Фото сразу появляются на телевизоре. Видео (MP4, MOV, WebM, до 300 МБ) можно воспроизвести на телевизоре.',
+      pick: 'Выбрать фото', pickVideos: 'Выбрать фото или видео', files: 'Файлы для отправки', waiting: 'Ожидание', preparing: 'Подготовка…', sending: 'Отправка…',
+      sent: 'Отправлено', expired: 'Ссылка устарела', refused: 'Отклонено', failed: 'Ошибка', video: 'Видео',
+      pending: (n) => 'Идёт отправка (осталось: ' + n + ')… не закрывайте эту страницу.',
+      done: (ok, ko) => 'Отправлено файлов: ' + ok + (ko ? ' · ошибок: ' + ko + ' (ТВ выключен или другая сеть Wi-Fi?)' : '') + '. Можно добавить ещё.',
+      noteTitle: 'Заметка на главном экране', noteIntro: 'Одна заметка за раз: новая заменяет старую. Её можно стереть на телевизоре.',
+      noteText: 'Сообщение', noteAuthor: 'Подпись', noteDuration: 'На', noteSend: 'Показать на ТВ', noteSent: 'Заметка на телевизоре.',
+      hours: (h) => h < 24 ? h + ' ч' : (h === 24 ? '1 день' : (h / 24) + (h / 24 < 5 ? ' дня' : ' дней')),
+      homeTitle: 'Изменить главный экран', homeIntro: 'Ничего не изменится, пока кто-нибудь не подтвердит на телевизоре.', dockOrder: 'Порядок дока',
+      newRow: 'Новый ряд', rowTitle: 'Название ряда', rowApps: 'Приложения ряда', homeSend: 'Предложить телевизору', up: 'Выше', down: 'Ниже',
+      waitingTv: 'Ожидание: подтвердите на телевизоре.', accepted: 'Принято на телевизоре.', refusedTv: 'Отклонено на телевизоре.', nothing: 'Измените порядок или назовите ряд, в котором есть хотя бы одно приложение.',
+      textTitle: 'Ввод на телевизоре', textIntro: 'То, что вы вводите, появляется на телевизоре буква за буквой: в поиске или в поле, открытом на ТВ (ключ, адрес, пароль). Можно и вставить.', typed: 'Отправлено на ТВ',
+      unavailable: 'Экран телевизора с QR-кодом закрыт: отсканируйте код снова.',
+    },
+    es: {
+      doc: 'Lumen TV', tabPhotos: 'Fotos', tabNote: 'Nota', tabHome: 'Inicio', tabText: 'Escribir',
+      photosTitle: 'Enviar fotos a la TV', photosIntro: 'Elige fotos de tu galería, Google Fotos incluido. Aparecen enseguida en la TV.',
+      photosVideosTitle: 'Enviar fotos y vídeos', photosVideosIntro: 'Las fotos aparecen enseguida en la TV. Los vídeos (MP4, MOV, WebM, 300 MB máx.) se reproducen en la TV.',
+      pick: 'Elegir fotos', pickVideos: 'Elegir fotos o vídeos', files: 'Archivos para enviar', waiting: 'En espera', preparing: 'Preparando…', sending: 'Enviando…',
+      sent: 'Enviado', expired: 'Enlace caducado', refused: 'Rechazado', failed: 'Error', video: 'Vídeo',
+      pending: (n) => 'Enviando (' + n + (n > 1 ? ' pendientes' : ' pendiente') + ')… deja esta página abierta.',
+      done: (ok, ko) => (ok === 1 ? '1 archivo enviado' : ok + ' archivos enviados') +
+        (ko ? ' · ' + ko + (ko === 1 ? ' error' : ' errores') + ' (¿TV apagada u otra Wi-Fi?)' : '') + '. Puedes añadir más.',
+      noteTitle: 'Una nota en la pantalla de inicio', noteIntro: 'Una sola nota a la vez: la nueva sustituye a la anterior. Se puede borrar desde la TV.',
+      noteText: 'Mensaje', noteAuthor: 'Firmado', noteDuration: 'Durante', noteSend: 'Mostrar en la TV', noteSent: 'La nota está en la TV.',
+      hours: (h) => h < 24 ? h + ' h' : (h === 24 ? '1 día' : (h / 24) + ' días'),
+      homeTitle: 'Editar la pantalla de inicio', homeIntro: 'No cambia nada hasta que alguien acepte en la TV.', dockOrder: 'Orden del Dock',
+      newRow: 'Nueva fila', rowTitle: 'Nombre de la fila', rowApps: 'Apps de la fila', homeSend: 'Proponer a la TV', up: 'Subir', down: 'Bajar',
+      waitingTv: 'En espera: acepta en la TV.', accepted: 'Aceptado en la TV.', refusedTv: 'Rechazado en la TV.', nothing: 'Cambia el orden o pon nombre a una fila con al menos una app.',
+      textTitle: 'Escribir en la TV', textIntro: 'Lo que escribes aparece en la TV letra a letra: en la búsqueda o en el campo abierto en la TV (clave, dirección, contraseña). También puedes pegar.', typed: 'Enviado a la TV',
+      unavailable: 'La pantalla de la TV que mostraba el código QR está cerrada: vuelve a escanearlo.',
+    },
+    it: {
+      doc: 'Lumen TV', tabPhotos: 'Foto', tabNote: 'Nota', tabHome: 'Home', tabText: 'Scrivi',
+      photosTitle: 'Invia foto alla TV', photosIntro: 'Scegli le foto dalla galleria, Google Foto compreso. Compaiono subito sulla TV.',
+      photosVideosTitle: 'Invia foto e video', photosVideosIntro: 'Le foto compaiono subito sulla TV. I video (MP4, MOV, WebM, max 300 MB) si riproducono sulla TV.',
+      pick: 'Scegli le foto', pickVideos: 'Scegli foto o video', files: 'File da inviare', waiting: 'In attesa', preparing: 'Preparazione…', sending: 'Invio…',
+      sent: 'Inviato', expired: 'Link scaduto', refused: 'Rifiutato', failed: 'Errore', video: 'Video',
+      pending: (n) => 'Invio in corso (' + n + (n > 1 ? ' rimanenti' : ' rimanente') + ')… tieni aperta questa pagina.',
+      done: (ok, ko) => (ok === 1 ? '1 file inviato' : ok + ' file inviati') +
+        (ko ? ' · ' + ko + (ko === 1 ? ' errore' : ' errori') + ' (TV spenta o altro Wi-Fi?)' : '') + '. Puoi aggiungerne altri.',
+      noteTitle: 'Una nota nella schermata Home', noteIntro: 'Una nota alla volta: la nuova sostituisce la vecchia. Si può cancellare dalla TV.',
+      noteText: 'Messaggio', noteAuthor: 'Firmato', noteDuration: 'Per', noteSend: 'Mostra sulla TV', noteSent: 'La nota è sulla TV.',
+      hours: (h) => h < 24 ? h + ' h' : (h === 24 ? '1 giorno' : (h / 24) + ' giorni'),
+      homeTitle: 'Modifica la schermata Home', homeIntro: 'Non cambia nulla finché qualcuno non accetta sulla TV.', dockOrder: 'Ordine del Dock',
+      newRow: 'Nuova fila', rowTitle: 'Nome della fila', rowApps: 'App della fila', homeSend: 'Proponi alla TV', up: 'Su', down: 'Giù',
+      waitingTv: 'In attesa: accetta sulla TV.', accepted: 'Accettato sulla TV.', refusedTv: 'Rifiutato sulla TV.', nothing: 'Cambia l\'ordine o dai un nome a una fila con almeno un\'app.',
+      textTitle: 'Scrivi sulla TV', textIntro: 'Ciò che scrivi compare sulla TV, lettera per lettera: nella ricerca o nel campo aperto sulla TV (chiave, indirizzo, password). Puoi anche incollare.', typed: 'Inviato alla TV',
+      unavailable: 'La schermata della TV con il codice QR è chiusa: scansionalo di nuovo.',
+    },
+    tr: {
+      doc: 'Lumen TV', tabPhotos: 'Fotoğraflar', tabNote: 'Not', tabHome: 'Ana ekran', tabText: 'Yaz',
+      photosTitle: 'TV\'ye fotoğraf gönder', photosIntro: 'Galerinden fotoğraf seç, Google Fotoğraflar dahil. Hemen TV\'de görünürler.',
+      photosVideosTitle: 'Fotoğraf ve video gönder', photosVideosIntro: 'Fotoğraflar hemen TV\'de görünür. Videolar (MP4, MOV, WebM, en fazla 300 MB) TV\'de oynatılır.',
+      pick: 'Fotoğraf seç', pickVideos: 'Fotoğraf veya video seç', files: 'Gönderilecek dosyalar', waiting: 'Bekliyor', preparing: 'Hazırlanıyor…', sending: 'Gönderiliyor…',
+      sent: 'Gönderildi', expired: 'Bağlantının süresi doldu', refused: 'Reddedildi', failed: 'Başarısız', video: 'Video',
+      pending: (n) => 'Gönderiliyor (' + n + ' kaldı)… bu sayfayı açık tut.',
+      done: (ok, ko) => ok + ' dosya gönderildi' + (ko ? ' · ' + ko + ' hata (TV kapalı mı, başka Wi-Fi mi?)' : '') + '. Daha fazla ekleyebilirsin.',
+      noteTitle: 'Ana ekranda bir not', noteIntro: 'Aynı anda tek not: yenisi eskisinin yerini alır. TV\'den silinebilir.',
+      noteText: 'Mesaj', noteAuthor: 'İmza', noteDuration: 'Süre', noteSend: 'TV\'de göster', noteSent: 'Not TV\'de.',
+      hours: (h) => h < 24 ? h + ' sa' : (h / 24) + ' gün',
+      homeTitle: 'Ana ekranı düzenle', homeIntro: 'Biri TV\'de kabul edene kadar hiçbir şey değişmez.', dockOrder: 'Dock sırası',
+      newRow: 'Yeni sıra', rowTitle: 'Sıranın adı', rowApps: 'Sıradaki uygulamalar', homeSend: 'TV\'ye öner', up: 'Yukarı', down: 'Aşağı',
+      waitingTv: 'Bekleniyor: TV\'de kabul et.', accepted: 'TV\'de kabul edildi.', refusedTv: 'TV\'de reddedildi.', nothing: 'Sırayı değiştir veya en az bir uygulaması olan bir sıraya ad ver.',
+      textTitle: 'TV\'ye yaz', textIntro: 'Yazdıkların harf harf TV\'de görünür: aramada veya TV\'de açık olan alanda (anahtar, adres, parola). Yapıştırabilirsin de.', typed: 'TV\'ye gönderildi',
+      unavailable: 'QR kodunu gösteren TV ekranı kapandı: kodu yeniden tara.',
+    },
+    ar: {
+      doc: 'Lumen TV', tabPhotos: 'الصور', tabNote: 'ملاحظة', tabHome: 'الرئيسية', tabText: 'اكتب',
+      photosTitle: 'إرسال صور إلى التلفاز', photosIntro: 'اختر صوراً من معرضك، بما فيها صور Google. تظهر على التلفاز فوراً.',
+      photosVideosTitle: 'إرسال صور وفيديوهات', photosVideosIntro: 'تظهر الصور على التلفاز فوراً. تُشغَّل الفيديوهات (MP4، MOV، WebM، حتى 300 ميغابايت) على التلفاز.',
+      pick: 'اختيار صور', pickVideos: 'اختيار صور أو فيديوهات', files: 'الملفات المراد إرسالها', waiting: 'في الانتظار', preparing: 'جارٍ التحضير…', sending: 'جارٍ الإرسال…',
+      sent: 'تم الإرسال', expired: 'انتهت صلاحية الرابط', refused: 'مرفوض', failed: 'فشل', video: 'فيديو',
+      pending: (n) => 'جارٍ الإرسال (المتبقي: ' + n + ')… أبقِ هذه الصفحة مفتوحة.',
+      done: (ok, ko) => 'الملفات المرسلة: ' + ok + (ko ? ' · الإخفاقات: ' + ko + ' (التلفاز مطفأ أو شبكة Wi-Fi أخرى؟)' : '') + '. يمكنك إضافة المزيد.',
+      noteTitle: 'ملاحظة على الشاشة الرئيسية', noteIntro: 'ملاحظة واحدة في كل مرة: الجديدة تحل محل القديمة. يمكن مسحها من التلفاز.',
+      noteText: 'الرسالة', noteAuthor: 'التوقيع', noteDuration: 'لمدة', noteSend: 'العرض على التلفاز', noteSent: 'الملاحظة على التلفاز.',
+      hours: (h) => h < 24 ? h + ' س' : (h === 24 ? 'يوم واحد' : (h / 24) + ' أيام'),
+      homeTitle: 'تعديل الشاشة الرئيسية', homeIntro: 'لا يتغير شيء حتى يوافق أحد على التلفاز.', dockOrder: 'ترتيب الشريط',
+      newRow: 'صف جديد', rowTitle: 'اسم الصف', rowApps: 'تطبيقات الصف', homeSend: 'اقتراح على التلفاز', up: 'إلى الأعلى', down: 'إلى الأسفل',
+      waitingTv: 'في الانتظار: وافق على التلفاز.', accepted: 'تمت الموافقة على التلفاز.', refusedTv: 'تم الرفض على التلفاز.', nothing: 'غيّر الترتيب أو سمِّ صفاً فيه تطبيق واحد على الأقل.',
+      textTitle: 'الكتابة على التلفاز', textIntro: 'ما تكتبه يظهر على التلفاز حرفاً حرفاً: في البحث أو في الحقل المفتوح على التلفاز (مفتاح، عنوان، كلمة مرور). يمكنك اللصق أيضاً.', typed: 'أُرسل إلى التلفاز',
+      unavailable: 'شاشة التلفاز التي كانت تعرض رمز QR مغلقة: امسحه من جديد.',
+    },
   };
   const LANG = (navigator.languages || [navigator.language || 'en'])
     .map((l) => String(l).slice(0, 2).toLowerCase())
     .find((l) => TEXTS[l]) || 'en';
   const T = TEXTS[LANG];
   document.documentElement.lang = LANG;
+  document.documentElement.dir = LANG === 'ar' ? 'rtl' : 'ltr';
   document.title = T.doc;
   document.querySelectorAll('[data-i18n]').forEach((el) => { el.textContent = T[el.dataset.i18n]; });
 

@@ -65,6 +65,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         val WEATHER_LABEL = stringPreferencesKey("weather_label")
         val KEY_MAPPINGS = stringPreferencesKey("key_mappings")
         val REMAP_ENABLED = booleanPreferencesKey("remap_enabled")
+        val CRASH_REPORTS = booleanPreferencesKey("crash_reports")
         val HOME_LAYOUT = stringPreferencesKey("home_layout")
         val APP_CUSTOM = stringPreferencesKey("app_custom")
         val HIDDEN_APPS = stringPreferencesKey("hidden_apps")
@@ -164,6 +165,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
             weatherLabel = p[K.WEATHER_LABEL] ?: "",
             keyMappings = keyMappings,
             remapEnabled = p[K.REMAP_ENABLED] ?: defaults.remapEnabled,
+            crashReports = p[K.CRASH_REPORTS] ?: defaults.crashReports,
             homeLayout = layout,
             appCustom = custom,
             hiddenApps = p[K.HIDDEN_APPS].toLineSet(),
@@ -217,6 +219,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         p[K.WEATHER_LABEL] = s.weatherLabel
         p[K.KEY_MAPPINGS] = JSONArray().apply { s.keyMappings.forEach { put(it.toJson()) } }.toString()
         p[K.REMAP_ENABLED] = s.remapEnabled
+        p[K.CRASH_REPORTS] = s.crashReports
         p[K.HOME_LAYOUT] = s.homeLayout.toJson().toString()
         p[K.APP_CUSTOM] = JSONObject().apply {
             s.appCustom.filterValues { !it.isEmpty }.forEach { (pkg, c) -> put(pkg, c.toJson()) }

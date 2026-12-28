@@ -1,0 +1,1 @@
+Première version sur Google Play : 8 langues (anglais, français, néerlandais, russe, espagnol, italien, turc, arabe), écrans d'accord pour le service d'accessibilité et l'accès aux notifications, écran « À propos et confidentialité » avec la politique de confidentialité et un interrupteur pour les rapports de plantage.

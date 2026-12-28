@@ -1,0 +1,36 @@
+Lumen TV es una pantalla de inicio limpia y rápida para Android TV, pensada para leerse desde el sofá.
+
+PRIMERO TUS FUENTES
+• Un mosaico grande por cada entrada HDMI, con nombre, color y tu propia imagen
+• Los botones 1 a 4 del mando abren directamente HDMI 1 a 4
+
+UNA PANTALLA DE INICIO A TU MANERA
+• Filas de apps, carpetas, un Dock y widgets
+• Cinco diseños: Predeterminado, Zen, Cine, Mosaico, Escritorio
+• Temas, efectos de foco, fuentes, packs de iconos y estilos guardados
+• Seguir viendo, canales de las apps y un minirreproductor de lo que suena
+• Búsqueda en apps, entradas, ajustes y contenidos
+
+FONDOS Y SALVAPANTALLAS
+• Una selección de fotos, y fotos y vídeos de Pexels con tu propia clave API de Pexels gratuita
+• Fotos y vídeos enviados desde tu móvil con un código QR: sin cuenta, todo se queda en tu red doméstica
+• Álbum rotativo desde la TV, Immich o WebDAV, y modo Arte con marcos y paspartús
+• Salvapantallas con reloj y tiempo animado
+
+WIDGETS Y HOGAR CONECTADO
+• Reloj, tiempo de 3 ciudades, calendario (ICS), noticias (RSS / Atom), tipos de cambio, red, código QR del wifi de invitados
+• Home Assistant por habitación, webhooks, iluminación ambiental (WLED, Hyperion)
+
+FAMILIA
+• Modo niños con PIN parental, bloqueo con PIN por app o por entrada
+• Temporizador infantil que termina con una pantalla «¡Se acabó!»
+
+BOTONES DEL MANDO
+• Da a un botón una nueva pulsación corta o larga: Home → Lumen TV, HDMI n, entrada siguiente, abrir una app…
+
+SERVICIO DE ACCESIBILIDAD
+El reasignador de botones y el bloqueo del temporizador infantil usan el servicio de accesibilidad de Android para una sola cosa: recibir las pulsaciones del mando antes que otras apps. Lumen TV lo explica y pide tu consentimiento primero. No lee la pantalla, el texto ni el contenido de las apps, y no envía nada fuera de la TV. Puedes desactivar el servicio en cualquier momento: Ajustes → Preferencias del dispositivo → Accesibilidad → Lumen TV – botones.
+
+Sin anuncios, sin cuenta. Los informes de fallos (Firebase Crashlytics) se desactivan en Ajustes rápidos → Acerca de y privacidad.
+Política de privacidad: https://github.com/Momo-ELb/lumen-tv/blob/main/PRIVACY.md
+Código fuente: https://github.com/Momo-ELb/lumen-tv

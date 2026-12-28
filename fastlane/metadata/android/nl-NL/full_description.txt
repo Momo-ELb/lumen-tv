@@ -1,0 +1,36 @@
+Lumen TV is een strak en snel startscherm voor Android TV, gemaakt om vanuit de zetel te lezen.
+
+EERST JE BRONNEN
+• Eén grote tegel per HDMI-ingang, met een naam, een kleur en je eigen afbeelding
+• Toetsen 1 tot 4 op de afstandsbediening openen meteen HDMI 1 tot 4
+
+EEN STARTSCHERM NAAR JOUW SMAAK
+• Rijen apps, mappen, een Dock en widgets
+• Vijf indelingen: Standaard, Zen, Bioscoop, Mozaïek, Bureau
+• Thema's, focuseffecten, lettertypen, icoonpakketten en bewaarde looks
+• Verder kijken, kanalen van apps en een minispeler voor wat er nu speelt
+• Zoeken in apps, ingangen, instellingen en inhoud
+
+ACHTERGRONDEN EN SCHERMBEVEILIGING
+• Een selectie foto's, plus foto's en video's van Pexels met je eigen gratis Pexels-API-sleutel
+• Foto's en video's van je telefoon via een QR-code: geen account, alles blijft op je thuisnetwerk
+• Wisselend album van de tv, Immich of WebDAV, en een Kunstmodus met lijsten en passe-partouts
+• Schermbeveiliging met klok en geanimeerd weer
+
+WIDGETS EN SLIM HUIS
+• Klok, weer van 3 steden, agenda (ICS), nieuws (RSS / Atom), wisselkoersen, netwerk, QR-code voor gasten-wifi
+• Home Assistant per kamer, webhooks, sfeerverlichting (WLED, Hyperion)
+
+GEZIN
+• Kindermodus met ouderlijke pincode, pincodeslot per app of per ingang
+• Kindertimer die eindigt op een scherm "Klaar!"
+
+TOETSEN VAN DE AFSTANDSBEDIENING
+• Geef een toets een nieuwe korte of lange druk: Home → Lumen TV, HDMI n, volgende ingang, een app openen…
+
+TOEGANKELIJKHEIDSSERVICE
+De toetsenmapper en het slot van de kindertimer gebruiken de toegankelijkheidsservice van Android voor één ding: toetsdrukken van de afstandsbediening ontvangen vóór andere apps. Lumen TV legt dit uit en vraagt eerst je toestemming. Het leest het scherm, tekst en inhoud van apps niet en stuurt niets buiten de tv. Je kunt de dienst altijd uitzetten: Instellingen → Apparaatvoorkeuren → Toegankelijkheid → Lumen TV – toetsen.
+
+Geen advertenties, geen account. Crashrapporten (Firebase Crashlytics) zet je uit in Snelle instellingen → Over en privacy.
+Privacybeleid: https://github.com/Momo-ELb/lumen-tv/blob/main/PRIVACY.md
+Broncode: https://github.com/Momo-ELb/lumen-tv

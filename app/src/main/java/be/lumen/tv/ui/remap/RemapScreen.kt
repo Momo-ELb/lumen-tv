@@ -5,8 +5,6 @@ import android.content.res.Resources
 import androidx.compose.ui.res.stringResource
 import be.lumen.tv.ui.TestTags
 import androidx.compose.ui.platform.testTag
-import android.content.Intent
-import android.provider.Settings
 import android.view.KeyEvent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -127,11 +125,8 @@ fun RemapScreen(vm: MainViewModel, onBack: () -> Unit) {
                     onToggle = { vm.setRemapEnabled(it) },
                 )
             } else {
-                ServiceOffCard(onOpen = {
-                    runCatching {
-                        context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                    }
-                })
+                // Explication et accord avant le réglage Accessibilité (règle Google Play).
+                ServiceOffCard(onOpen = vm::askAccessibility)
             }
 
             Spacer(Modifier.height(14.dp))

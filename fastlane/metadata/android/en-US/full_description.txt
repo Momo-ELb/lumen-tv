@@ -1,0 +1,36 @@
+Lumen TV is a clean, fast home screen for Android TV, made to be read from the sofa.
+
+YOUR SOURCES FIRST
+• One large tile per HDMI input, with a name, a colour and your own picture
+• Buttons 1 to 4 on the remote jump straight to HDMI 1 to 4
+
+A HOME SCREEN YOUR WAY
+• Rows of apps, folders, a Dock and widgets
+• Five layouts: Default, Zen, Cinema, Mosaic, Desk
+• Themes, focus effects, fonts, icon packs and saved looks
+• Continue watching, app channels and a now-playing mini player
+• Search across apps, inputs, settings and content
+
+WALLPAPERS AND SCREENSAVER
+• A selection of photos, plus Pexels photos and videos with your own free Pexels API key
+• Photos and videos sent from your phone with a QR code: no account, everything stays on your home network
+• Rotating album from the TV, Immich or WebDAV, and an Art mode with frames and mats
+• Screensaver with a clock and animated weather
+
+WIDGETS AND SMART HOME
+• Clock, weather for 3 cities, calendar (ICS), news (RSS / Atom), exchange rates, network, guest Wi-Fi QR code
+• Home Assistant by room, webhooks, ambient lighting (WLED, Hyperion)
+
+FAMILY
+• Kids mode with a parental PIN, PIN lock per app or per input
+• Kids timer that ends on a "That's it!" screen
+
+REMOTE BUTTONS
+• Give a button a new short or long press: Home → Lumen TV, HDMI n, next input, open an app…
+
+ACCESSIBILITY SERVICE
+The remote button remapper and the kids timer lock use the Android accessibility service for one thing only: receiving button presses before other apps. Lumen TV explains this and asks for your consent first. It does not read the screen, text or app content, and sends nothing outside the TV. You can turn the service off at any time: Settings → Device Preferences → Accessibility → Lumen TV – keys.
+
+No ads, no account. Crash reports (Firebase Crashlytics) can be turned off in Quick settings → About and privacy.
+Privacy policy: https://github.com/Momo-ELb/lumen-tv/blob/main/PRIVACY.md
+Source code: https://github.com/Momo-ELb/lumen-tv

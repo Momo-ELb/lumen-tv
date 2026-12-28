@@ -334,6 +334,8 @@ data class AppSettings(
     val ambient: AmbientSettings = AmbientSettings(),
     val braviaPsk: String = "",
     val kidsTimer: KidsTimer = KidsTimer(),
+    /** v1.0 : rapports de plantage Firebase Crashlytics (À propos et confidentialité). */
+    val crashReports: Boolean = true,
 ) {
     /** Apps autorisées en mode enfants : celles placées sur l'accueil hors rangées masquées pour les enfants. */
     val kidsAllowedApps: Set<String> get() = homeLayout.allPackages(includeKidsHidden = false)

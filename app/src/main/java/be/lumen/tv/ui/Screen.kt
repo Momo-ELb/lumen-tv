@@ -25,6 +25,9 @@ sealed class Screen {
     object Devices : Screen()
     object Timer : Screen()
 
+    /** v1.0 : À propos et confidentialité. */
+    object About : Screen()
+
     /** Lecture plein écran d'une vidéo reçue ou partagée. */
     data class Video(val path: String) : Screen()
 }

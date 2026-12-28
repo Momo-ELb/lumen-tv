@@ -3,7 +3,7 @@
 Standards fixés par Mohamed pour toutes ses apps Android. À relire avant chaque version : vérifier d'abord les
 nouveautés Android (versions d'AGP, Compose, Kotlin, Hilt, règles Google Play) et mettre à jour ce fichier.
 
-Dernière vérification des versions : 27/12/2026.
+Dernière vérification des versions : 28/12/2026.
 
 | # | Standard | Dans Lumen TV | État |
 |---|----------|---------------|------|
@@ -12,15 +12,15 @@ Dernière vérification des versions : 27/12/2026.
 | 3 | Jetpack Compose, dernière version | Compose BOM 2026.12.00, Compose for TV `tv-material` 1.1.0 | Fait |
 | 4 | Design moderne, bonnes pratiques UX | Maquettes par version, focus TV cohérent (`FocusSurface`), lisible à 3 m | Fait, à chaque version |
 | 5 | MVVM + Hilt | `@HiltAndroidApp`, `@HiltViewModel`, dépôts `@Singleton`, services `@AndroidEntryPoint` | Fait |
-| 6 | Milestones + maquettes Claude Design | v0.1 → v0.9 dans `CLAUDE.md`, canvas « Launcher Google TV – propositions d'écrans » | Fait, à chaque version |
+| 6 | Milestones + maquettes Claude Design | v0.1 → v1.0 dans `CLAUDE.md`, canvas « Launcher Google TV – propositions d'écrans » | Fait, à chaque version |
 | 7 | Tests unitaires, intégration, spécification, end-to-end | `test/` (unitaires), `test/integration` (Robolectric), `test/spec` (Étant donné / Quand / Alors), `test/ui` (chaque bouton de chaque écran, vraie app sous Robolectric + Hilt), `androidTest/e2e` (émulateur TV) | Fait : 98 tests JVM + 3 e2e ; à compléter à chaque feature |
 | 8 | SonarQube à chaque fois, suivi des vulnérabilités | Plugin `org.sonarqube` + SonarQube Community jetable sur le runner (sans jeton, comme les autres projets), bloquant sur bugs / vulnérabilités / points de sécurité et sous 80 % de couverture ; vérification OSV + gitleaks ; Dependabot chaque semaine | Fait : 0 bug, 0 vulnérabilité, couverture 85 % |
 | 9 | CI GitHub Actions : tests + SonarQube à chaque push | `.github/workflows/build.yml` : lint, tests, couverture, Sonar, APK ; e2e + release sur `main` | Fait (gratuit une fois le dépôt public) |
-| 10 | Langues FR / NL / EN, puis RU / ES / IT / TR / AR | `values` (EN), `values-fr`, `values-nl` ; `generateLocaleConfig` ; test de complétude | Fait : toute l'app en EN / FR / NL (v0.4.1), page du téléphone dans la langue du téléphone ; `NoHardCodedTextSpecTest` bloque tout texte en dur |
-| 11 | Mise en page RTL pour l'arabe | `supportsRtl`, `start` / `end`, icônes `AutoMirrored` | À vérifier quand l'arabe arrive |
+| 10 | Langues FR / NL / EN, puis RU / ES / IT / TR / AR | `values` (EN), `values-fr`, `values-nl`, `values-ru`, `values-es`, `values-it`, `values-tr`, `values-ar` ; `generateLocaleConfig` ; test de complétude et des paramètres `%s` / `%d` | Fait : 8 langues (v1.0), pluriels de chaque langue, page du téléphone et titres des fonds dans les 8 langues ; `NoHardCodedTextSpecTest` bloque tout texte en dur |
+| 11 | Mise en page RTL pour l'arabe | `supportsRtl`, `start` / `end`, icônes `AutoMirrored`, page du téléphone en `dir="rtl"` (`inset-inline-*`) | Fait (v1.0) : écrans testés en arabe (`AccessibilityAndLanguagesTest`, captures de la fiche) ; à regarder sur la AG9 |
 | 12 | Firebase Crashlytics | Plugin et SDK branchés, `google-services.json` fourni par le secret `GOOGLE_SERVICES_JSON` | Fait |
-| 13 | Accessibilité, TalkBack | `contentDescription` sur les tuiles, dossiers, Dock, capsule, clavier du code PIN ; `selected` sur les choix | Fait pour les écrans v0.4 ; à vérifier avec TalkBack sur la TV |
-| 14 | Publication sur le compte Google Play du développeur | Release signée et minifiée produite par la CI | Plus tard (fiche Play à créer) |
+| 13 | Accessibilité, TalkBack | `contentDescription` sur les tuiles, dossiers, Dock, capsule, clavier du code PIN ; `selected` sur les choix | Fait : test qui exige un nom lisible sur chaque élément activable de chaque écran et fenêtre (v1.0) ; à écouter avec TalkBack sur la TV |
+| 14 | Publication sur le compte Google Play du développeur | AAB signé et minifié + fiche fastlane (8 langues, captures) produits par la CI, `PRIVACY.md`, fenêtres d'accord, guide `docs/PLAY.md` | Prêt (v1.0) : création de l'app et déclarations dans la Play Console par Mohamed |
 | 15 | Vérifier les nouveautés Android avant chaque version | Ce fichier + `gradle/libs.versions.toml` | À chaque version |
 
 ## Veille Android avant la v0.5 (28/12/2026)
@@ -86,6 +86,21 @@ Dernière vérification des versions : 27/12/2026.
   `setAndAllowWhileIdle` (quelques minutes près). Le minuteur est exact tant que Lumen est à l'écran.
 - HTTP en clair : les appareils de la maison n'ont pas de HTTPS ; `network_security_config.xml` l'autorise, les
   services Internet de Lumen restent en HTTPS.
+
+## Veille Android avant la v1.0 (28/12/2026)
+
+- Versions inchangées depuis la veille v0.9 (AGP 9.5.3, Compose BOM 2026.12.00, Hilt 2.61, Media3 1.11.1).
+- Google Play, apps TV : envoi en **AAB** obligatoire ; bannière 320×180 avec le nom de l'app ; au moins une capture
+  TV avant d'activer le facteur de forme Android TV (Paramètres avancés → Facteurs de forme).
+- Service d'accessibilité : un launcher n'est pas un outil d'accessibilité. Il faut une **fenêtre d'explication
+  visible dans l'app** avec un accord explicite avant le réglage Android, et une déclaration dans la Play Console
+  avec une vidéo. Fait : `ui/overlays/DisclosureDialog`, texte et scénario de la vidéo dans `docs/PLAY.md`.
+- Autorisations photo et vidéo : `READ_MEDIA_IMAGES` demande une déclaration (accès répété aux images de la TV).
+- Pexels : une app dont la fonction principale n'est pas les fonds d'écran peut proposer des photos Pexels comme
+  fond (crédit et lien faits) ; la création de nouvelles clés API est suspendue pour l'instant.
+- Android 17 (API 37) : déclaration de l'accès au réseau local quand `targetSdk` passera à 37 (cible actuelle 36).
+- Comptes développeur personnels créés après novembre 2023 : 12 testeurs pendant 14 jours avant la production ;
+  le compte de Mohamed est plus ancien.
 
 ## Pourquoi Kotlin 2.4 et pas 2.5
 

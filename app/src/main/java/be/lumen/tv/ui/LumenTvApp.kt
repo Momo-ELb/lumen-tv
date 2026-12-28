@@ -45,6 +45,8 @@ import be.lumen.tv.ui.devices.DevicesScreen
 import be.lumen.tv.ui.house.HouseScreen
 import be.lumen.tv.ui.timer.TimerDoneOverlay
 import be.lumen.tv.ui.timer.TimerScreen
+import be.lumen.tv.ui.about.AboutScreen
+import be.lumen.tv.ui.overlays.DisclosureDialog
 import be.lumen.tv.ui.widgets.WidgetsScreen
 import be.lumen.tv.ui.screensaver.InAppScreensaver
 import be.lumen.tv.ui.remap.RemapScreen
@@ -72,6 +74,7 @@ fun LumenTvApp(vm: MainViewModel) {
     val upload by vm.upload.collectAsState()
     val screensaver by vm.screensaver.collectAsState()
     val widgetDetail by vm.widgetDetail.collectAsState()
+    val disclosure by vm.disclosure.collectAsState()
     val widgetsData by vm.widgets.collectAsState()
     val context = LocalContext.current
 
@@ -89,7 +92,7 @@ fun LumenTvApp(vm: MainViewModel) {
     // Retour : ferme d'abord une fenêtre superposée, puis revient à l'accueil ; sur l'accueil, ne fait rien.
     val hasOverlay = pin != null || appMenu != null || learning != null || folderId != null ||
         picker != null || rename != null || appearance != null || proposal != null || shared != null || field != null ||
-        widgetDetail != null || settings.kidsTimer.finished
+        widgetDetail != null || settings.kidsTimer.finished || disclosure != null
     BackHandler(enabled = screen != Screen.Home || hasOverlay) { vm.back() }
 
     // Taille du contenu : on agrandit ou réduit toute l'interface en changeant la densité.
@@ -126,6 +129,7 @@ fun LumenTvApp(vm: MainViewModel) {
                 Screen.House -> HouseScreen(vm, onBack = { vm.back() })
                 Screen.Devices -> DevicesScreen(vm, onBack = { vm.back() })
                 Screen.Timer -> TimerScreen(vm, onBack = { vm.back() })
+                Screen.About -> AboutScreen(vm, onBack = { vm.back() })
             }
 
             folderId?.let { id ->
@@ -168,6 +172,8 @@ fun LumenTvApp(vm: MainViewModel) {
             field?.let { request -> FieldDialog(vm, request, upload, fieldPhoneText) }
 
             if (settings.kidsTimer.finished) TimerDoneOverlay(vm, settings.kidsTimer, canStandby = settings.braviaPsk.isNotBlank())
+
+            disclosure?.let { DisclosureDialog(it, onAccept = vm::acceptDisclosure, onRefuse = vm::refuseDisclosure) }
 
             if (screensaver) InAppScreensaver(vm, settings)
 

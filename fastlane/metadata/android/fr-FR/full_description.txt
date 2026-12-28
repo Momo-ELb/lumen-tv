@@ -1,0 +1,36 @@
+Lumen TV est un écran d'accueil épuré et rapide pour Android TV, pensé pour être lu depuis le canapé.
+
+VOS SOURCES D'ABORD
+• Une grande tuile par entrée HDMI, avec un nom, une couleur et votre propre image
+• Les touches 1 à 4 de la télécommande ouvrent directement HDMI 1 à 4
+
+UN ACCUEIL À VOTRE IDÉE
+• Rangées d'apps, dossiers, Dock et widgets
+• Cinq mises en page : Par défaut, Zen, Cinéma, Mosaïque, Bureau
+• Thèmes, effets de focus, polices, packs d'icônes et looks enregistrés
+• Reprendre, rangées de contenu des apps et mini-lecteur de la lecture en cours
+• Recherche dans les apps, les entrées, les réglages et les contenus
+
+FONDS D'ÉCRAN ET ÉCRAN DE VEILLE
+• Une sélection de photos, et les photos et vidéos Pexels avec votre propre clé API Pexels gratuite
+• Photos et vidéos envoyées depuis votre téléphone avec un QR code : sans compte, tout reste sur votre réseau
+• Album tournant depuis la TV, Immich ou WebDAV, et mode Art avec cadres et passe-partout
+• Écran de veille avec horloge et météo animée
+
+WIDGETS ET MAISON CONNECTÉE
+• Horloge, météo de 3 villes, agenda (ICS), actualités (RSS / Atom), taux de change, réseau, QR code du Wi-Fi invités
+• Home Assistant par pièce, webhooks, éclairage d'ambiance (WLED, Hyperion)
+
+FAMILLE
+• Mode enfants avec code parental, verrou par app ou par entrée
+• Minuteur enfant qui se termine sur un écran « C'est fini ! »
+
+TOUCHES DE LA TÉLÉCOMMANDE
+• Donnez à une touche un nouvel appui court ou long : Home → Lumen TV, HDMI n, entrée suivante, ouvrir une app…
+
+SERVICE D'ACCESSIBILITÉ
+Le remappeur de touches et le verrou du minuteur enfant utilisent le service d'accessibilité d'Android pour une seule chose : recevoir les appuis sur la télécommande avant les autres apps. Lumen TV l'explique et demande votre accord d'abord. Il ne lit ni l'écran, ni le texte, ni le contenu des apps, et n'envoie rien hors de la TV. Tu peux couper le service à tout moment : Paramètres → Préférences de l'appareil → Accessibilité → Lumen TV – touches.
+
+Sans publicité, sans compte. Les rapports de plantage (Firebase Crashlytics) se coupent dans Réglages rapides → À propos et confidentialité.
+Politique de confidentialité : https://github.com/Momo-ELb/lumen-tv/blob/main/PRIVACY.md
+Code source : https://github.com/Momo-ELb/lumen-tv

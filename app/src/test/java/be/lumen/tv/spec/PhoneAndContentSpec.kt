@@ -342,7 +342,20 @@ class PhoneAndContentSpec {
         vm.mediaPrevious()
         vm.mediaOpen()
         assertTrue(vm.message.value!!.isNotBlank())
-        vm.openNotificationAccess()
+        // Explication d'abord (règle Google Play), le réglage Android seulement après « Accepter ».
+        while (shadowOf(app).nextStartedActivity != null) Unit
+        vm.askNotificationAccess()
+        assertNotNull(vm.disclosure.value)
+        assertNull(shadowOf(app).nextStartedActivity)
+        vm.acceptDisclosure()
+        assertNull(vm.disclosure.value)
         assertNotNull(shadowOf(app).nextStartedActivity)
+        vm.askAccessibility()
+        assertTrue(vm.back())
+        assertNull(vm.disclosure.value)
+        assertNull(shadowOf(app).nextStartedActivity)
+        vm.askAccessibility()
+        vm.acceptDisclosure()
+        assertEquals(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS, shadowOf(app).nextStartedActivity?.action)
     }
 }

@@ -1,0 +1,1 @@
+First Google Play version: 8 languages (English, French, Dutch, Russian, Spanish, Italian, Turkish, Arabic), consent screens for the accessibility service and notification access, "About and privacy" screen with the privacy policy and a switch for crash reports.

@@ -58,4 +58,8 @@ object TestTags {
     const val DEVICES_SCREEN = "devices_screen"
     const val TIMER_SCREEN = "timer_screen"
     const val TIMER_DONE = "timer_done"
+
+    // v1.0
+    const val ABOUT_SCREEN = "about_screen"
+    const val DISCLOSURE = "disclosure"
 }

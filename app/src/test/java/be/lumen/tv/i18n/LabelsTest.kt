@@ -72,6 +72,11 @@ class LabelsTest {
         assertEquals("samedi 26 décembre", longDateFormat(Locale.FRENCH).format(day))
         assertEquals("zaterdag 26 december", longDateFormat(Locale.forLanguageTag("nl-BE")).format(day))
         assertTrue(longDateFormat(Locale.US).format(day).startsWith("Saturday, December 26"))
+        // v1.0 : russe, espagnol, italien, turc et arabe ont leur propre ordre (jour et mois en toutes lettres).
+        listOf("ru", "es", "it", "tr", "ar").forEach { tag ->
+            val text = longDateFormat(Locale.forLanguageTag(tag)).format(day)
+            assertTrue("$tag : $text", text.contains("26") && text.none { it in 'a'..'z' && tag == "ar" })
+        }
     }
 
     @Test
@@ -80,9 +85,14 @@ class LabelsTest {
         assertEquals("fr", PhoneTexts.language("fr-FR"))
         assertEquals("en", PhoneTexts.language("de-DE,de;q=0.9"))
         assertEquals("en", PhoneTexts.language(null))
+        assertEquals("ar", PhoneTexts.language("ar-MA,ar;q=0.9,fr;q=0.8"))
+        assertEquals("tr", PhoneTexts.language("tr-TR"))
+        assertEquals("ru", PhoneTexts.language("ru"))
+        assertEquals(8, PhoneTexts.languages.size)
         PhoneTexts.keys.forEach { key ->
             val texts = PhoneTexts.languages.map { PhoneTexts.get(key, it) }
-            assertTrue("$key traduit dans les trois langues", texts.all { it.isNotBlank() })
+            assertTrue("$key traduit dans les huit langues", texts.all { it.isNotBlank() })
+            assertEquals("$key : une phrase par langue", texts.size, texts.toSet().size)
             assertNotEquals("$key : français ≠ anglais", texts[0], texts[1])
         }
         assertTrue(PhoneTexts.get("too_large", "de").contains("30 MB"))

@@ -97,6 +97,8 @@ import be.lumen.tv.model.KidsTimer
 import be.lumen.tv.model.WebhookButton
 import be.lumen.tv.model.WebhookMethod
 import be.lumen.tv.ui.BraviaStatus
+import be.lumen.tv.ui.Disclosure
+import be.lumen.tv.util.CrashReporting
 import be.lumen.tv.ui.DevicesUiState
 import be.lumen.tv.ui.HouseUiState
 import be.lumen.tv.model.BuiltInWallpaper
@@ -370,6 +372,11 @@ class MainViewModel @Inject constructor(
     private val foreground = MutableStateFlow<Boolean?>(null)
     private var timerJob: Job? = null
 
+    private val _disclosure = MutableStateFlow<Disclosure?>(null)
+
+    /** v1.0 : explication avant un réglage Android sensible (accessibilité, notifications). */
+    val disclosure: StateFlow<Disclosure?> = _disclosure
+
     /** « C'est fini ! » : le minuteur enfant est arrivé à zéro. */
     val timerFinished: Boolean get() = settings.value.kidsTimer.finished
 
@@ -445,6 +452,10 @@ class MainViewModel @Inject constructor(
                 delay(NOTE_CHECK_MS)
             }
         }
+        // Rapports de plantage : suivent l'option de « À propos et confidentialité ».
+        viewModelScope.launch {
+            settings.map { it.crashReports }.distinctUntilChanged().collect { CrashReporting.setEnabled(it) }
+        }
         // Minuteur enfant : une attente jusqu'à la fin, relancée à chaque changement (et au démarrage).
         viewModelScope.launch {
             settings.map { it.kidsTimer }.distinctUntilChanged().collect { watchTimer(it) }
@@ -494,6 +505,10 @@ class MainViewModel @Inject constructor(
     }
 
     fun back(): Boolean {
+        if (_disclosure.value != null) {
+            refuseDisclosure()
+            return true
+        }
         if (_pin.value == null && timerFinished) return true
         if (_field.value != null) {
             closeField()
@@ -549,10 +564,11 @@ class MainViewModel @Inject constructor(
         get() = _pin.value != null || _appMenu.value != null || _learning.value != null || _folder.value != null ||
             _picker.value != null || _rename.value != null || _appearance.value != null ||
             _proposal.value != null || _shared.value != null || _field.value != null || _widgetDetail.value != null ||
-            timerFinished
+            timerFinished || _disclosure.value != null
 
     /** Retour à l'accueil (bouton Home), en fermant les fenêtres superposées. */
     fun goHome() {
+        _disclosure.value = null
         if (_learning.value != null) return
         _pin.value = null
         _appMenu.value = null
@@ -1387,8 +1403,45 @@ class MainViewModel @Inject constructor(
         if (!nowPlayingRepo.open()) toast(str(R.string.now_playing_open_failed))
     }
 
+    // ---- Explications avant les réglages sensibles (v1.0, règles Google Play) ---------------
+
+    /** Remappeur : explication, puis réglage Accessibilité d'Android si l'utilisateur accepte. */
+    fun askAccessibility() {
+        _disclosure.value = Disclosure.ACCESSIBILITY
+    }
+
+    /** Lecture en cours : explication, puis réglage de l'accès aux notifications. */
+    fun askNotificationAccess() {
+        _disclosure.value = Disclosure.NOTIFICATIONS
+    }
+
+    fun acceptDisclosure() {
+        val kind = _disclosure.value ?: return
+        _disclosure.value = null
+        when (kind) {
+            Disclosure.ACCESSIBILITY -> openAccessibilitySettings()
+            Disclosure.NOTIFICATIONS -> openNotificationAccess()
+        }
+    }
+
+    /** Refus respecté : rien n'est ouvert, le reste de Lumen marche sans. */
+    fun refuseDisclosure() {
+        if (_disclosure.value == null) return
+        _disclosure.value = null
+        toast(str(R.string.disclosure_refused))
+    }
+
+    private fun openAccessibilitySettings() {
+        val opened = runCatching {
+            getApplication<Application>().startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }.isSuccess
+        if (!opened) toast(str(R.string.toast_settings_unavailable))
+    }
+
+    fun setCrashReports(enabled: Boolean) = update { it.copy(crashReports = enabled) }
+
     /** Ouvre le réglage Android de l'accès aux notifications ; s'il n'existe pas sur la TV, donne la commande ADB. */
-    fun openNotificationAccess() {
+    private fun openNotificationAccess() {
         val app = getApplication<Application>()
         val intents = buildList {
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {

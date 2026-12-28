@@ -1,0 +1,36 @@
+Lumen TV è una schermata Home pulita e veloce per Android TV, pensata per essere letta dal divano.
+
+PRIMA LE TUE SORGENTI
+• Un riquadro grande per ogni ingresso HDMI, con nome, colore e la tua immagine
+• I tasti da 1 a 4 del telecomando aprono subito HDMI da 1 a 4
+
+UNA HOME COME VUOI TU
+• File di app, cartelle, un Dock e widget
+• Cinque layout: Predefinito, Zen, Cinema, Mosaico, Scrivania
+• Temi, effetti di focus, font, pacchetti di icone e look salvati
+• Continua a guardare, canali delle app e un mini lettore di ciò che è in riproduzione
+• Ricerca tra app, ingressi, impostazioni e contenuti
+
+SFONDI E SALVASCHERMO
+• Una selezione di foto, più foto e video Pexels con la tua chiave API Pexels gratuita
+• Foto e video inviati dal telefono con un codice QR: nessun account, tutto resta sulla tua rete di casa
+• Album a rotazione dalla TV, Immich o WebDAV, e modalità Arte con cornici e passe-partout
+• Salvaschermo con orologio e meteo animato
+
+WIDGET E CASA INTELLIGENTE
+• Orologio, meteo di 3 città, calendario (ICS), notizie (RSS / Atom), tassi di cambio, rete, codice QR del Wi-Fi ospiti
+• Home Assistant per stanza, webhook, illuminazione d'ambiente (WLED, Hyperion)
+
+FAMIGLIA
+• Modalità bambini con PIN parentale, blocco con PIN per app o per ingresso
+• Timer per bambini che termina con una schermata «È finita!»
+
+TASTI DEL TELECOMANDO
+• Assegna a un tasto una nuova pressione breve o lunga: Home → Lumen TV, HDMI n, ingresso successivo, aprire un'app…
+
+SERVIZIO DI ACCESSIBILITÀ
+La rimappatura dei tasti e il blocco del timer per bambini usano il servizio di accessibilità di Android per una sola cosa: ricevere le pressioni dei tasti del telecomando prima delle altre app. Lumen TV lo spiega e chiede prima il tuo consenso. Non legge lo schermo, il testo o il contenuto delle app e non invia nulla fuori dalla TV. Puoi disattivare il servizio in qualsiasi momento: Impostazioni → Preferenze dispositivo → Accessibilità → Lumen TV – tasti.
+
+Niente pubblicità, niente account. I rapporti sugli arresti anomali (Firebase Crashlytics) si disattivano in Impostazioni rapide → Info e privacy.
+Informativa sulla privacy: https://github.com/Momo-ELb/lumen-tv/blob/main/PRIVACY.md
+Codice sorgente: https://github.com/Momo-ELb/lumen-tv

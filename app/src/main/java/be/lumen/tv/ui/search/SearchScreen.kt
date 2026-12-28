@@ -82,6 +82,7 @@ internal val lumenEntries = listOf(
     LumenEntry(R.string.house_title, R.string.app_name, R.string.search_kw_house, Screen.House),
     LumenEntry(R.string.devices_title, R.string.app_name, R.string.search_kw_devices, Screen.Devices),
     LumenEntry(R.string.timer_title, R.string.app_name, R.string.search_kw_timer, Screen.Timer),
+    LumenEntry(R.string.about_title, R.string.app_name, R.string.search_kw_about, Screen.About),
     LumenEntry(R.string.search_entry_dock, R.string.edit_title, R.string.search_kw_dock, Screen.EditHome),
     LumenEntry(R.string.quick_settings, R.string.app_name, R.string.search_kw_settings, Screen.Settings),
     LumenEntry(R.string.search_entry_kids, R.string.quick_settings, R.string.search_kw_kids, Screen.Settings),

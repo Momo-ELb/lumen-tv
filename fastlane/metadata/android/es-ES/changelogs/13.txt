@@ -1,0 +1,1 @@
+Primera versión en Google Play: 8 idiomas (inglés, francés, neerlandés, ruso, español, italiano, turco, árabe), pantallas de consentimiento para el servicio de accesibilidad y el acceso a las notificaciones, pantalla «Acerca de y privacidad» con la política de privacidad y un interruptor para los informes de fallos.

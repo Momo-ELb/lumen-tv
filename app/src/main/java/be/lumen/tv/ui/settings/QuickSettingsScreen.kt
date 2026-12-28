@@ -135,7 +135,7 @@ fun QuickSettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
                 SettingRow(
                     title = stringResource(R.string.search_entry_now_playing),
                     subtitle = stringResource(if (notificationAccess) R.string.settings_access_granted else R.string.settings_now_playing_desc),
-                    onClick = { vm.openNotificationAccess() },
+                    onClick = { vm.askNotificationAccess() },
                 ) { Chevron() }
                 WeatherCityRow(
                     city = settings.weatherCity,
@@ -188,6 +188,7 @@ fun QuickSettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
                 )
 
                 Spacer(Modifier.height(6.dp))
+                SettingRow(title = stringResource(R.string.about_title), subtitle = stringResource(R.string.settings_about_desc), onClick = { vm.navigate(Screen.About) }) { Chevron() }
                 Column(
                     Modifier
                         .fillMaxWidth()

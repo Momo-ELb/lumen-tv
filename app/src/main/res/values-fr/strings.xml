@@ -945,4 +945,37 @@
     <string name="search_kw_house">maison home assistant lampe lumière prise scène volets serrure webhook</string>
     <string name="search_kw_devices">tv veille éteindre bluetooth batterie télécommande manette son audio barre de son recopie airplay cast cec ambiance wled hyperion</string>
     <string name="search_kw_timer">minuteur enfants temps d\'écran minutes</string>
+
+    <!-- v1.0 : conformité Google Play -->
+    <string name="disclosure_label">Avant de continuer</string>
+    <string name="disclosure_sees">Ce que Lumen TV voit</string>
+    <string name="disclosure_keeps">Ce qui est gardé</string>
+    <string name="disclosure_accept">Accepter et ouvrir les réglages</string>
+    <string name="disclosure_refuse">Refuser</string>
+    <string name="disclosure_refused">Rien n\'a été activé. Lumen TV marche sans.</string>
+    <string name="disclosure_a11y_title">Touches de la télécommande : service d\'accessibilité</string>
+    <string name="disclosure_a11y_why">Lumen TV utilise l\'API d\'accessibilité d\'Android pour une seule chose : recevoir les touches de la télécommande avant les autres apps, pour appliquer tes réglages (bouton Home → Lumen TV, raccourcis, verrou du minuteur enfant).</string>
+    <string name="disclosure_a11y_sees">Les touches appuyées (code et durée), rien d\'autre. Le service ne lit ni l\'écran, ni le texte, ni le contenu des apps.</string>
+    <string name="disclosure_a11y_keeps">Tes réglages de touches, sur la TV. Rien n\'est envoyé hors de la TV.</string>
+    <string name="disclosure_a11y_revoke">Tu peux couper le service à tout moment : Paramètres → Préférences de l\'appareil → Accessibilité → Lumen TV – touches.</string>
+    <string name="disclosure_notif_title">Lecture en cours : accès aux notifications</string>
+    <string name="disclosure_notif_why">Android ne montre l\'app qui joue de la musique ou une vidéo qu\'aux apps qui ont l\'accès aux notifications. Lumen TV en a besoin pour le mini-lecteur de l\'accueil (titre, pochette, lecture / pause).</string>
+    <string name="disclosure_notif_sees">Le média en cours (titre, artiste, pochette, avancement). Lumen TV ne lit pas et ne garde pas tes notifications.</string>
+    <string name="disclosure_notif_keeps">Rien : le mini-lecteur est affiché en direct, rien n\'est enregistré ni envoyé.</string>
+    <string name="disclosure_notif_revoke">Tu peux retirer cet accès à tout moment dans les paramètres d\'Android (Applications → Accès spécifiques des applications → Accès aux notifications).</string>
+    <string name="about_title">À propos et confidentialité</string>
+    <string name="about_subtitle">Lumen TV %1$s · DestroyTP</string>
+    <string name="about_privacy">Confidentialité</string>
+    <string name="about_privacy_title">Politique de confidentialité</string>
+    <string name="about_privacy_desc">Scanne le QR code pour la lire sur ton téléphone. Lumen TV n\'a pas de compte et ne vend aucune donnée.</string>
+    <string name="about_diagnostics">Diagnostic</string>
+    <string name="about_crash_reports">Envoyer les rapports de plantage</string>
+    <string name="about_crash_reports_desc">Firebase Crashlytics : trace de l\'erreur, modèle de TV, version d\'Android. Rien sur tes apps, tes photos ou ta maison.</string>
+    <string name="about_licenses">Licences</string>
+    <string name="about_licenses_desc">Polices Lexend, Nunito, Atkinson Hyperlegible et Space Grotesk sous licence SIL Open Font License. Photos du catalogue sous licence Pexels. Météo : Open-Meteo (CC BY 4.0). Taux de change : Banque centrale européenne. Prix des cryptos : CoinGecko.</string>
+    <string name="about_source">Code source</string>
+    <string name="about_source_title">Lumen TV sur GitHub</string>
+    <string name="about_source_desc">Toute l\'app est publique : tu peux vérifier ce qu\'elle fait.</string>
+    <string name="settings_about_desc">Version, politique de confidentialité, rapports de plantage, licences</string>
+    <string name="search_kw_about">à propos confidentialité politique version rapports plantage licences</string>
 </resources>

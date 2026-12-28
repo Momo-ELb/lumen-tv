@@ -1,0 +1,36 @@
+Lumen TV, Android TV için sade ve hızlı bir ana ekrandır; koltuktan rahatça okunacak şekilde tasarlandı.
+
+ÖNCE KAYNAKLARINIZ
+• Her HDMI girişi için bir ad, bir renk ve kendi resminizle büyük bir kutucuk
+• Kumandadaki 1–4 tuşları doğrudan HDMI 1–4'ü açar
+
+İSTEDİĞİNİZ GİBİ BİR ANA EKRAN
+• Uygulama sıraları, klasörler, Dock ve widget'lar
+• Beş düzen: Varsayılan, Zen, Sinema, Mozaik, Masaüstü
+• Temalar, odak efektleri, yazı tipleri, simge paketleri ve kaydedilmiş görünümler
+• İzlemeye devam et, uygulama kanalları ve çalan içerik için mini oynatıcı
+• Uygulamalarda, girişlerde, ayarlarda ve içeriklerde arama
+
+DUVAR KÂĞITLARI VE EKRAN KORUYUCU
+• Bir fotoğraf seçkisi, ayrıca ücretsiz Pexels API anahtarınızla Pexels fotoğrafları ve videoları
+• Telefonunuzdan QR kodla gönderilen fotoğraflar ve videolar: hesap yok, her şey ev ağınızda kalır
+• TV'den, Immich'ten veya WebDAV'dan dönen albüm; çerçeve ve paspartulu Sanat modu
+• Saat ve hareketli hava durumu içeren ekran koruyucu
+
+WIDGET'LAR VE AKILLI EV
+• Saat, 3 şehrin hava durumu, takvim (ICS), haberler (RSS / Atom), döviz kurları, ağ, misafir Wi-Fi QR kodu
+• Odalara göre Home Assistant, webhook'lar, ortam aydınlatması (WLED, Hyperion)
+
+AİLE
+• Ebeveyn PIN'li çocuk modu, uygulama veya giriş başına PIN kilidi
+• "Bitti!" ekranıyla biten çocuk zamanlayıcısı
+
+KUMANDA TUŞLARI
+• Bir tuşa yeni bir kısa veya uzun basış atayın: Home → Lumen TV, HDMI n, sonraki giriş, bir uygulama aç…
+
+ERİŞİLEBİLİRLİK HİZMETİ
+Tuş yeniden atama ve çocuk zamanlayıcısı kilidi, Android erişilebilirlik hizmetini tek bir iş için kullanır: kumanda tuşlarına basışları diğer uygulamalardan önce almak. Lumen TV bunu açıklar ve önce onayınızı ister. Ekranı, metni veya uygulama içeriğini okumaz ve TV'nin dışına hiçbir şey göndermez. Hizmeti istediğin zaman kapatabilirsin: Ayarlar → Cihaz tercihleri → Erişilebilirlik → Lumen TV – tuşlar.
+
+Reklam yok, hesap yok. Çökme raporları (Firebase Crashlytics) Hızlı ayarlar → Hakkında ve gizlilik bölümünden kapatılabilir.
+Gizlilik politikası: https://github.com/Momo-ELb/lumen-tv/blob/main/PRIVACY.md
+Kaynak kodu: https://github.com/Momo-ELb/lumen-tv

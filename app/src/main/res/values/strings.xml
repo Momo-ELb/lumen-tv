@@ -941,4 +941,37 @@
     <string name="search_kw_house">smart home home assistant lights lamp plug scene shutters lock webhook</string>
     <string name="search_kw_devices">tv standby off bluetooth battery remote controller sound audio soundbar mirroring airplay cast cec ambient wled hyperion</string>
     <string name="search_kw_timer">timer kids children screen time minutes</string>
+
+    <!-- v1.0 : conformité Google Play -->
+    <string name="disclosure_label">Before you continue</string>
+    <string name="disclosure_sees">What Lumen TV can see</string>
+    <string name="disclosure_keeps">What is kept</string>
+    <string name="disclosure_accept">Accept and open the settings</string>
+    <string name="disclosure_refuse">Refuse</string>
+    <string name="disclosure_refused">Nothing was turned on. Lumen TV works without it.</string>
+    <string name="disclosure_a11y_title">Remote buttons: accessibility service</string>
+    <string name="disclosure_a11y_why">Lumen TV uses the Android accessibility API for one thing only: receiving the remote\'s button presses before other apps, to apply your settings (Home button → Lumen TV, shortcuts, the kids timer lock).</string>
+    <string name="disclosure_a11y_sees">The buttons you press (code and duration), nothing else. It doesn\'t read the screen, text or app content.</string>
+    <string name="disclosure_a11y_keeps">Your button settings, on the TV. Nothing is sent outside the TV.</string>
+    <string name="disclosure_a11y_revoke">You can turn the service off at any time: Settings → Device Preferences → Accessibility → Lumen TV – keys.</string>
+    <string name="disclosure_notif_title">Now playing: notification access</string>
+    <string name="disclosure_notif_why">Android only shows which app is playing music or a video to apps that have notification access. Lumen TV needs it for the mini player on the home screen (title, cover, play / pause).</string>
+    <string name="disclosure_notif_sees">The media being played (title, artist, cover, progress). Lumen TV doesn\'t read or keep your notifications.</string>
+    <string name="disclosure_notif_keeps">Nothing: the mini player is shown live and nothing is saved or sent.</string>
+    <string name="disclosure_notif_revoke">You can withdraw this access at any time in the Android settings (Apps → Special app access → Notification access).</string>
+    <string name="about_title">About and privacy</string>
+    <string name="about_subtitle">Lumen TV %1$s · DestroyTP</string>
+    <string name="about_privacy">Privacy</string>
+    <string name="about_privacy_title">Privacy policy</string>
+    <string name="about_privacy_desc">Scan the QR code to read it on your phone. Lumen TV has no account and sells no data.</string>
+    <string name="about_diagnostics">Diagnostics</string>
+    <string name="about_crash_reports">Send crash reports</string>
+    <string name="about_crash_reports_desc">Firebase Crashlytics: error trace, TV model, Android version. Nothing about your apps, photos or home.</string>
+    <string name="about_licenses">Licenses</string>
+    <string name="about_licenses_desc">Fonts Lexend, Nunito, Atkinson Hyperlegible and Space Grotesk under the SIL Open Font License. Catalog photos under the Pexels license. Weather: Open-Meteo (CC BY 4.0). Exchange rates: European Central Bank. Crypto prices: CoinGecko.</string>
+    <string name="about_source">Source code</string>
+    <string name="about_source_title">Lumen TV on GitHub</string>
+    <string name="about_source_desc">The whole app is public: you can check what it does.</string>
+    <string name="settings_about_desc">Version, privacy policy, crash reports, licenses</string>
+    <string name="search_kw_about">about privacy policy version crash reports licenses</string>
 </resources>

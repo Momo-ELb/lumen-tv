@@ -96,8 +96,8 @@ jobs:
         if: always()
         run: if [ -f sonarqube.md ]; then cat sonarqube.md >> "$GITHUB_STEP_SUMMARY"; fi
 
-      - name: APK
-        run: ./gradlew --no-daemon assembleDebug assembleRelease
+      - name: APK et AAB (Google Play)
+        run: ./gradlew --no-daemon assembleDebug assembleRelease bundleRelease
 
       - name: Rapports de tests
         if: always()
@@ -116,12 +116,21 @@ jobs:
           mkdir -p out
           cp app/build/outputs/apk/debug/app-debug.apk "out/lumen-tv-v${version}-debug.apk"
           cp app/build/outputs/apk/release/app-release.apk "out/lumen-tv-v${version}.apk"
+          cp app/build/outputs/bundle/release/app-release.aab "out/lumen-tv-v${version}.aab"
+          # Fiche Play au format fastlane : textes et images du dépôt + captures 1920×1080 de StoreScreenshotsTest.
+          rm -rf build/fiche && cp -r fastlane build/fiche
+          for dir in app/build/store/*/; do
+            [ -d "$dir" ] || continue
+            shots="build/fiche/metadata/android/$(basename "$dir")/images/tvScreenshots"
+            mkdir -p "$shots" && cp "$dir"*.png "$shots/"
+          done
+          (cd build/fiche && zip -qr "../../out/fiche-play-v${version}.zip" .)
           echo "version=${version}" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@v7
         with:
           name: lumen-tv-v${{ steps.apk.outputs.version }}
-          path: out/*.apk
+          path: out/*
 
       - name: Release
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -130,10 +139,10 @@ jobs:
         run: |
           VERSION="${{ steps.apk.outputs.version }}"
           TAG="v${VERSION}-build${{ github.run_number }}"
-          gh release create "$TAG" out/*.apk \
+          gh release create "$TAG" out/* \
             --target "$GITHUB_SHA" \
             --title "Lumen TV ${VERSION} (build ${{ github.run_number }})" \
-            --notes "Launcher Android TV pour Sony AG9 (commit ${GITHUB_SHA:0:7}). Installation : adb connect <ip-tv>:5555 puis adb install -r lumen-tv-v${VERSION}.apk"
+            --notes "Launcher Android TV pour Sony AG9 (commit ${GITHUB_SHA:0:7}). Installation : adb connect <ip-tv>:5555 puis adb install -r lumen-tv-v${VERSION}.apk. Google Play : lumen-tv-v${VERSION}.aab (Play Console → Tests internes), captures de la fiche dans fiche-play-v${VERSION}.zip."
 
   e2e:
     # Tests end-to-end sur un émulateur Android TV (Compose UI tests + Hilt)

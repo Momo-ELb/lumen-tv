@@ -1,0 +1,1 @@
+Eerste versie op Google Play: 8 talen (Engels, Frans, Nederlands, Russisch, Spaans, Italiaans, Turks, Arabisch), toestemmingsschermen voor de toegankelijkheidsservice en de toegang tot meldingen, scherm "Over en privacy" met het privacybeleid en een schakelaar voor crashrapporten.

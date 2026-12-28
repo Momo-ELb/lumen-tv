@@ -9,8 +9,8 @@ Design de référence : canvas Claude Design « Launcher Google TV – propositi
 
 Kotlin · AGP 9.5.x · Compose dernière version · MVVM + Hilt · milestones avec maquettes Claude Design · tests
 unitaires, d'intégration, de spécification et end-to-end · SonarQube à chaque push · CI GitHub Actions · langues
-FR / NL / EN (puis RU, ES, IT, TR, AR en RTL) · Crashlytics · TalkBack · vérifier les nouveautés Android avant
-chaque version.
+FR / NL / EN / RU / ES / IT / TR / AR (arabe en RTL) · Crashlytics · TalkBack · Google Play · vérifier les
+nouveautés Android avant chaque version.
 
 ## Stack
 
@@ -21,9 +21,11 @@ chaque version.
   `@HiltViewModel MainViewModel`, `@AndroidEntryPoint` sur l'activity, le remappeur et l'écran de veille
 - Package `be.lumen.tv`, une seule activity, navigation par `Screen` (sealed class) dans `MainViewModel`
 - DataStore Preferences pour les réglages, Coil pour les images, org.json (pas de kotlinx-serialization)
-- Textes dans `res/values*/strings.xml` : anglais par défaut, `values-fr`, `values-nl` ; jamais de texte en dur
-  dans le code (le test `TranslationsSpecTest` vérifie que chaque texte est traduit)
-- Firebase Crashlytics : actif seulement si `app/google-services.json` existe (jamais commité)
+- Textes dans `res/values*/strings.xml` : anglais par défaut, `values-fr`, `values-nl`, `values-ru`, `values-es`,
+  `values-it`, `values-tr`, `values-ar` ; jamais de texte en dur dans le code. **Tout nouveau texte va dans les
+  8 fichiers** (`TranslationsSpecTest` vérifie les clés, les pluriels et les paramètres `%s` / `%d` de chaque langue)
+- Firebase Crashlytics : actif seulement si `app/google-services.json` existe (jamais commité) ; l'utilisateur peut
+  le couper (`AppSettings.crashReports`, `util/CrashReporting`)
 
 ## Arborescence
 
@@ -93,6 +95,14 @@ app/src/main/java/be/lumen/tv/
   remap/KeyActionRunner    exécution des actions (ouvrir Lumen, app, HDMI n, entrée suivante, muet…)
   remap/KeyRemapBridge     lien service ↔ UI (connecté, apprentissage) + KeyNames (libellés, touches réservées)
   ui/remap/RemapScreen     écran « Touches de la télécommande »
+  ui/Disclosure.kt         textes des fenêtres d'accord (service d'accessibilité, accès aux notifications)
+  ui/overlays/DisclosureDialog  fenêtre d'accord affichée avant d'ouvrir le réglage Android (règle Google Play)
+  ui/about/AboutScreen     « À propos et confidentialité » : QR de la politique, rapports de plantage, licences
+  util/CrashReporting      active / coupe Crashlytics selon le réglage
+PRIVACY.md                 politique de confidentialité (FR + EN), adresse donnée à Google Play
+docs/PLAY.md               guide de publication Google Play (fiche, Sécurité des données, déclarations)
+docs/play/                 scripts : textes de la fiche (gen_listing.py), icône / bannières (store_graphics.py)
+fastlane/metadata/android/ fiche Play dans les 8 langues (textes, icône 512, image 1024×500, bannière TV)
 ```
 
 Unités : la TV 1080p est en densité 2× → 1920 px = 960 dp. Les cotes du canvas (px) sont divisées par 2.
@@ -155,8 +165,10 @@ Sony ne laisse pas choisir le launcher. Trois options :
 ### GitHub Actions
 
 Dépôt `Momo-ELb/lumen-tv` (public), branche `main`. `.github/workflows/build.yml`, à chaque push et pull request :
-lint, tests JVM, couverture, SonarQube, APK debug + release. Sur `main` : tests
-end-to-end sur un émulateur Android TV, puis release `vX.Y.Z-buildN` avec `lumen-tv-vX.Y.Z.apk`.
+lint, tests JVM, couverture, SonarQube, APK debug + release + AAB. Sur `main` : tests
+end-to-end sur un émulateur Android TV, puis release `vX.Y.Z-buildN` avec `lumen-tv-vX.Y.Z.apk`,
+`lumen-tv-vX.Y.Z.aab` (Google Play) et `fiche-play-vX.Y.Z.zip` (fiche fastlane + captures 1920×1080 de
+`StoreScreenshotsTest` dans les 8 langues).
 Pour sortir une version : augmenter `versionCode` / `versionName`, commit, push. Dependabot propose chaque semaine
 les mises à jour des dépendances et des actions.
 
@@ -435,6 +447,22 @@ ci-dessous regroupent les features retenues.
 - HTTP en clair autorisé (`res/xml/network_security_config.xml`) pour les appareils de la maison (Home Assistant,
   WLED, Hyperion, TV, Immich / WebDAV locaux) ; les services Internet de Lumen restent en HTTPS.
 
+### v1.0 (livrée) — Google Play
+- Maquettes : canvas Claude Design, ligne « v1.0 » (accueil en arabe, fenêtres d'accord et À propos, fiche Play).
+- Langues : russe, espagnol, italien, turc et arabe (927 textes + 7 pluriels avec les formes de chaque langue), page
+  du téléphone (`upload.html`, `PhoneTexts`) et titres des fonds dans les 8 langues ; arabe en miroir partout
+  (`ldrtl`, `dir="rtl"` sur la page du téléphone).
+- Conformité Google Play : fenêtre d'accord (`DisclosureDialog`) avant le réglage du service d'accessibilité et
+  de l'accès aux notifications (Retour = Refuser) ; écran « À propos et confidentialité » (Réglages rapides,
+  recherche) avec QR de `PRIVACY.md`, interrupteur des rapports de plantage (Crashlytics coupé tout de suite),
+  licences et QR du code source ; icône et bannière sans couleurs de marque, bannière avec le nom de l'app.
+- CI : AAB signé (`bundleRelease`) et fiche fastlane avec les captures (`StoreScreenshotsTest`, Robolectric en
+  rendu natif, 6 écrans × 8 langues) publiés dans chaque release. Guide complet dans `docs/PLAY.md`.
+- Tests : `AccessibilityAndLanguagesTest` (nom TalkBack sur chaque élément activable, accords, arabe RTL, russe),
+  `TranslationsSpecTest` (8 langues, paramètres identiques à l'anglais), `LabelsTest` (dates et langue du téléphone).
+- À faire par Mohamed : créer l'app dans la Play Console, déclarations (accessibilité avec vidéo, photos),
+  Sécurité des données, test interne puis production (étapes dans `docs/PLAY.md`).
+
 ### Hors sélection (à rediscuter)
 - Mode Jeu (interrupteur sans effet aujourd'hui), profils, double appui du remappeur, statistiques d'usage,
   export / import de la configuration
@@ -445,8 +473,11 @@ ci-dessous regroupent les features retenues.
 - Couleurs : `LumenColors` (thème actif) ; cartes de l'accueil avec `LumenColors.surface(alpha)` et
   `LumenColors.surfaceBorder` pour suivre le style de surfaces. Pas de couleur de thème en dur dans un écran.
 - Commentaires et docs en français, termes techniques en anglais (focus, passthrough, keystore…). Textes de l'UI
-  uniquement dans `strings.xml` (EN / FR / NL), avec `start` / `end` plutôt que `left` / `right` (arabe prévu).
-- Accessibilité : chaque tuile ou bouton sans texte visible a une `contentDescription` lisible par TalkBack.
+  uniquement dans `strings.xml` (8 langues), avec `start` / `end` plutôt que `left` / `right` (arabe en RTL).
+- Accessibilité : chaque tuile ou bouton sans texte visible a une `contentDescription` lisible par TalkBack
+  (`AccessibilityAndLanguagesTest` le vérifie sur chaque écran et fenêtre).
+- Tout réglage Android sensible (accessibilité, notifications) passe d'abord par `vm.askAccessibility()` /
+  `vm.askNotificationAccess()` : jamais d'`Intent` direct vers ces réglages (règle Google Play).
 - Aucun logo de marque embarqué dans l'app ni dessiné dans le code : par défaut initiales + couleur ; l'utilisateur
   peut mettre sa propre image sur une tuile.
 - Garder les écrans lisibles à 3 m : corps ≥ 9 sp (18 px), titres ≥ 24 sp.

@@ -301,6 +301,22 @@ l'émulateur à `http://10.0.2.2:8123`) avec quelques entités de démo (intégr
 | B16.10 | « Temps en plus » → +5 min → code ; puis « Terminer (code) » | Minuteur relancé 5 min ; puis arrêté, apps de nouveau ouvertes |
 | B16.11 | Widget Minuteur sur l'accueil | Compte à rebours à la seconde ; « C'est fini ! » à la fin ; OK ouvre l'écran Minuteur |
 
+### B17 — Langues, arabe de droite à gauche, accords, À propos (v1.0)
+
+Changer la langue de l'émulateur : Paramètres → Système → Langues (ou `adb shell setprop persist.sys.locale ar`
+puis redémarrer).
+
+| ID | Étapes | Attendu |
+|---|---|---|
+| B17.1 | Émulateur en russe, espagnol, italien, turc : accueil, Réglages rapides, Décoration, Apparence, Widgets, Maison | Aucun texte anglais ou français restant ; pas de texte coupé ou qui déborde des tuiles ; pluriels corrects (« 5 приложений ») |
+| B17.2 | Émulateur en arabe : mêmes écrans | Tout est en miroir (Dock, rangées, capsule, flèches) ; ← / → suivent l'ordre visuel ; chiffres et heures lisibles |
+| B17.3 | Page du téléphone sur un téléphone en arabe puis en turc | Page dans la langue du téléphone, en miroir pour l'arabe ; envoi d'une photo OK |
+| B17.4 | Touches de la télécommande → « Activer le service » | Fenêtre d'explication (pourquoi, ce qu'il voit, ce qui est gardé, comment l'arrêter) ; « Refuser » ferme sans ouvrir Android ; « Accepter » ouvre le réglage Accessibilité |
+| B17.5 | Réglages rapides → Lecture en cours → Autoriser | Même fenêtre pour l'accès aux notifications ; Retour = Refuser |
+| B17.6 | Réglages rapides → À propos et confidentialité | Version, QR de la politique de confidentialité (s'ouvre sur le téléphone), interrupteur des rapports de plantage, licences, QR du code source |
+| B17.7 | Couper « Envoyer les rapports de plantage », relancer l'app | L'interrupteur reste coupé ; aucun envoi Crashlytics dans `adb logcat -s FirebaseCrashlytics` |
+| B17.8 | TalkBack activé (Paramètres → Accessibilité) sur l'accueil, Réglages rapides, Maison, Minuteur | Chaque tuile, bouton et interrupteur est annoncé avec un nom clair |
+
 ---
 
 ## 4. Phase C — Sony AG9 (avec Mohamed)
@@ -340,6 +356,9 @@ adb shell dumpsys tv_input | grep -iE "TvInputInfo|hdmi|parent"   # référence 
 | C25 | Recopie : installer AirScreen (ou équivalent) | App listée dans « Recopie d'écran » et ouverte par OK ; Google Cast toujours disponible |
 | C26 | Home Assistant de la maison, WLED / Hyperion réels | Commandes en moins d'une seconde ; couleur d'ambiance qui suit le fond ; rendue / éteinte en ouvrant la PS5 |
 | C27 | Minuteur enfant pendant une partie sur la PS5 (entrée HDMI), service d'accessibilité actif | « C'est fini ! » s'affiche par-dessus le jeu ; Home / Input ramènent sur l'écran ; noter si la AG9 (Android 9) l'ouvre aussi sans le service |
+| C28 | Test interne Google Play : installer Lumen TV depuis le lien de test sur la AG9 (après désinstallation de l'APK de la CI si la clé diffère) | Installation depuis le Play Store de la TV ; bannière « Lumen TV » dans la liste des apps ; réglages repris si même clé |
+| C29 | Vidéo de la déclaration d'accessibilité (`docs/PLAY.md` § 6), filmée sur la AG9 | Fenêtre d'explication lisible, activation du service, Home → Lumen TV démontré en moins de 60 s |
+| C30 | AG9 en arabe et en turc : accueil, Réglages rapides, Maison | Lisible à 3 m, miroir correct, aucun texte coupé |
 
 ---
 
@@ -384,7 +403,8 @@ adb shell dumpsys tv_input | grep -iE "TvInputInfo|hdmi|parent"   # référence 
 | B14.1 … B14.15 | | | | |
 | B15.1 … B15.8 | | | | |
 | B16.1 … B16.11 | | | | |
-| C1 … C27 | — | — | | |
+| B17.1 … B17.8 | | | | |
+| C1 … C30 | — | — | | |
 
 Conclusion attendue en fin de fichier : liste des bugs corrigés, limites constatées (touches Sony non capturables…),
 version publiée.
