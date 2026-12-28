@@ -47,16 +47,8 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         viewModel.onUserInteraction()
+        viewModel.dismissScreensaver()
         viewModel.refreshAll()
-    }
-
-    /** Veille de Lumen affichée : la première touche la ferme, sans agir sur l'accueil. */
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (viewModel.screensaver.value) {
-            if (event.action == KeyEvent.ACTION_DOWN) viewModel.dismissScreensaver()
-            return true
-        }
-        return super.dispatchKeyEvent(event)
     }
 
     /** Toute touche de la télécommande relance le délai d'atténuation OLED. */
@@ -67,6 +59,8 @@ class MainActivity : ComponentActivity() {
 
     /** Chiffres de la télécommande : code PIN si affiché, sinon 1–4 = HDMI 1–4 depuis l'accueil. */
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        // Veille de Lumen sans élément Compose qui a le focus : la touche est avalée ici (fermeture au relâchement).
+        if (viewModel.screensaver.value) return true
         val digit = when (keyCode) {
             in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 -> keyCode - KeyEvent.KEYCODE_0
             in KeyEvent.KEYCODE_NUMPAD_0..KeyEvent.KEYCODE_NUMPAD_9 -> keyCode - KeyEvent.KEYCODE_NUMPAD_0
@@ -89,6 +83,14 @@ class MainActivity : ComponentActivity() {
             return true
         }
         return super.onKeyDown(keyCode, event)
+    }
+
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+        if (viewModel.screensaver.value) {
+            viewModel.dismissScreensaver()
+            return true
+        }
+        return super.onKeyUp(keyCode, event)
     }
 
     companion object {

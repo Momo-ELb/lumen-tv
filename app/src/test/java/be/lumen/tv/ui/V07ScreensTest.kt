@@ -193,10 +193,19 @@ class V07ScreensTest : LumenAppTest() {
         compose.waitForIdle()
         compose.onNodeWithTag(TestTags.SCREENSAVER).assertExists()
         compose.onNodeWithTag(TestTags.WEATHER_ANIMATION).assertExists()
-        val consumed = compose.activity.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_CENTER))
-        assertTrue(consumed)
+        val down = compose.activity.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_CENTER))
+        assertTrue(down)
+        assertTrue("fermée au relâchement", vm.screensaver.value)
+        val up = compose.activity.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_CENTER))
+        assertTrue(up)
+        compose.waitForIdle()
         assertFalse(vm.screensaver.value)
-        assertEquals(Screen.Home, vm.screen.value)
+        assertEquals("la touche n'a ouvert aucune entrée ni app", Screen.Home, vm.screen.value)
+        // Sans focus Compose : l'activity avale la touche elle-même.
+        vm.startScreensaver()
+        assertTrue(compose.activity.onKeyDown(KeyEvent.KEYCODE_BACK, KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK)))
+        assertTrue(compose.activity.onKeyUp(KeyEvent.KEYCODE_BACK, KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK)))
+        assertFalse(vm.screensaver.value)
     }
 
     @Test

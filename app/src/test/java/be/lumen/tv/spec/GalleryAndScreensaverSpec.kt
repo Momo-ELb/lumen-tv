@@ -307,6 +307,8 @@ class GalleryAndScreensaverSpec {
         main.scheduler.advanceTimeBy(30_000)
         assertTrue(vm.screensaver.value)
         vm.onUserInteraction()
+        assertTrue("la touche est avalée puis ferme la veille au relâchement", vm.screensaver.value)
+        vm.dismissScreensaver()
         assertFalse(vm.screensaver.value)
     }
 }

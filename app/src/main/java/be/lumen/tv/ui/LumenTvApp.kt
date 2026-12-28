@@ -11,6 +11,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -87,7 +90,17 @@ fun LumenTvApp(vm: MainViewModel) {
         LocalDensity provides Density(density.density * factor, density.fontScale),
         LocalTextStyle provides LocalTextStyle.current.copy(fontFamily = fontFamily ?: LocalTextStyle.current.fontFamily),
     ) {
-        Box(Modifier.fillMaxSize().background(Color.Black)) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(Color.Black)
+                .onPreviewKeyEvent { event ->
+                    // Veille de Lumen : toute touche est avalée, la veille se ferme au relâchement.
+                    if (!vm.screensaver.value) return@onPreviewKeyEvent false
+                    if (event.type == KeyEventType.KeyUp) vm.dismissScreensaver()
+                    true
+                },
+        ) {
             when (val s = screen) {
                 Screen.Home -> HomeScreen(vm)
                 Screen.AllApps -> AllAppsScreen(vm, onBack = { vm.back() })

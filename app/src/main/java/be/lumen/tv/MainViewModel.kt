@@ -474,7 +474,6 @@ class MainViewModel @Inject constructor(
         lastInteraction = SystemClock.elapsedRealtime()
         if (_idle.value) _idle.value = false
         if (_resting.value) _resting.value = false
-        if (_screensaver.value) _screensaver.value = false
     }
 
     fun consumeMessage() {
@@ -1427,7 +1426,10 @@ class MainViewModel @Inject constructor(
         _screensaver.value = true
     }
 
-    /** Une touche pendant la veille : elle se ferme (la touche n'agit pas sur l'accueil). */
+    /**
+     * Une touche pendant la veille : elle se ferme au relâchement ; l'appui et le relâchement sont avalés
+     * (LumenTvApp.onPreviewKeyEvent, ou MainActivity si rien n'a le focus) et n'agissent pas sur l'accueil.
+     */
     fun dismissScreensaver() {
         lastInteraction = SystemClock.elapsedRealtime()
         _screensaver.value = false
