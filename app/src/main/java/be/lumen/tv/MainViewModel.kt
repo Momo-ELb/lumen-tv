@@ -17,7 +17,17 @@ import be.lumen.tv.data.InputsRepository
 import be.lumen.tv.data.SettingsRepository
 import be.lumen.tv.data.WallpaperRepository
 import be.lumen.tv.data.WeatherRepository
+import be.lumen.tv.data.IconPack
+import be.lumen.tv.data.IconPackInfo
+import be.lumen.tv.data.IconPackRepository
+import be.lumen.tv.data.ImageColors
+import be.lumen.tv.data.WallpaperColorsRepository
 import be.lumen.tv.data.content.TvContentRepository
+import be.lumen.tv.model.Appearance
+import be.lumen.tv.model.HomeScenario
+import be.lumen.tv.model.SavedLook
+import be.lumen.tv.model.suggestedDim
+import be.lumen.tv.model.withScenario
 import be.lumen.tv.data.media.NowPlayingRepository
 import be.lumen.tv.data.upload.PhoneFeature
 import be.lumen.tv.data.upload.PhoneHandler
@@ -127,6 +137,8 @@ class MainViewModel @Inject constructor(
     private val deviceStatus: DeviceStatusRepository,
     private val contentRepo: TvContentRepository,
     private val nowPlayingRepo: NowPlayingRepository,
+    private val iconPacks: IconPackRepository,
+    private val colorsRepo: WallpaperColorsRepository,
 ) : AndroidViewModel(app) {
 
     private fun str(id: Int, vararg args: Any): String = getApplication<Application>().getString(id, *args)
@@ -224,6 +236,18 @@ class MainViewModel @Inject constructor(
     private val _videosVersion = MutableStateFlow(0)
     val videosVersion: StateFlow<Int> = _videosVersion
 
+    // ---- v0.6 : apparence -------------------------------------------------------------------
+
+    /** Couleurs du fond d'écran (option « Couleurs du fond » de l'apparence), null sinon. */
+    private val _imageColors = MutableStateFlow<ImageColors?>(null)
+    val imageColors: StateFlow<ImageColors?> = _imageColors
+
+    @Volatile
+    private var iconPack: IconPack? = null
+
+    @Volatile
+    private var iconPackName = ""
+
     private var lastInteraction = SystemClock.elapsedRealtime()
 
     val builtInWallpapers: List<BuiltInWallpaper> get() = wallpaperRepo.builtIn
@@ -236,7 +260,17 @@ class MainViewModel @Inject constructor(
         }
         // Recharger la liste des apps quand l'option "apps non TV" change.
         viewModelScope.launch {
-            settings.map { it.showNonLeanback }.distinctUntilChanged().collect { refreshApps() }
+            settings.map { it.showNonLeanback to it.appearance.iconPack }.distinctUntilChanged().collect { refreshApps() }
+        }
+        // Couleurs tirées du fond : relues à chaque nouveau fond quand l'option est active.
+        viewModelScope.launch {
+            settings.map { it.wallpaper to it.appearance.wallpaperColors }.distinctUntilChanged().collect { (wallpaper, on) ->
+                _imageColors.value = if (on) {
+                    runCatching { colorsRepo.colorsOf(wallpaperRepo.modelFor(wallpaper)) }.getOrNull()
+                } else {
+                    null
+                }
+            }
         }
         // Rotation du fond d'écran au démarrage.
         viewModelScope.launch {
@@ -449,7 +483,13 @@ class MainViewModel @Inject constructor(
 
     fun refreshApps() {
         viewModelScope.launch(Dispatchers.IO) {
-            _apps.value = appsRepo.load(settings.value.showNonLeanback)
+            val s = settings.value
+            val packName = s.appearance.iconPack
+            if (packName != iconPackName) {
+                iconPack = iconPacks.load(packName)
+                iconPackName = packName
+            }
+            _apps.value = iconPacks.apply(iconPack, appsRepo.load(s.showNonLeanback))
         }
     }
 
@@ -1271,6 +1311,59 @@ class MainViewModel @Inject constructor(
                 toast(str(R.string.toast_video_deleted))
             }
         }
+    }
+
+    // ---- Apparence, looks et scénarios (v0.6) ---------------------------------------------
+
+    fun setAppearance(block: (Appearance) -> Appearance) = update { it.copy(appearance = block(it.appearance)) }
+
+    fun installedIconPacks(): List<IconPackInfo> = iconPacks.installedPacks()
+
+    /** Enregistre l'apparence actuelle sous un nom (fenêtre de saisie). */
+    fun saveLook() {
+        val s = settings.value
+        val suggested = str(R.string.look_default_name, s.savedLooks.size + 1)
+        _rename.value = RenameRequest(str(R.string.look_save_title), suggested, allowReset = false) { name ->
+            val clean = name?.trim().orEmpty()
+            if (clean.isNotEmpty()) {
+                update { st ->
+                    val look = SavedLook(newId("look"), clean.take(PhoneProposal.MAX_TITLE), st.appearance)
+                    st.copy(savedLooks = (st.savedLooks + look).takeLast(SavedLook.MAX_LOOKS))
+                }
+                toast(str(R.string.look_saved, clean))
+            }
+        }
+    }
+
+    fun applyLook(id: String) {
+        val look = settings.value.savedLooks.firstOrNull { it.id == id } ?: return
+        update { it.copy(appearance = look.appearance) }
+        toast(str(R.string.look_applied, look.name))
+    }
+
+    fun renameLook(id: String) {
+        val look = settings.value.savedLooks.firstOrNull { it.id == id } ?: return
+        _rename.value = RenameRequest(str(R.string.look_rename_title), look.name, allowReset = false) { name ->
+            val clean = name?.trim().orEmpty()
+            if (clean.isNotEmpty()) update { st -> st.copy(savedLooks = st.savedLooks.map { if (it.id == id) it.copy(name = clean) else it }) }
+        }
+    }
+
+    fun deleteLook(id: String) = update { st -> st.copy(savedLooks = st.savedLooks.filterNot { it.id == id }) }
+
+    /** Applique un scénario d'accueil (en mode enfants avec code : code parental). */
+    fun applyScenario(scenario: HomeScenario) {
+        val apply = {
+            update { st ->
+                st.copy(
+                    homeLayout = st.homeLayout.withScenario(scenario, ::newId),
+                    dimPercent = scenario.suggestedDim(st.dimPercent),
+                )
+            }
+            toast(str(R.string.scenario_applied, str(scenario.labelRes)))
+        }
+        val s = settings.value
+        if (s.kidsMode && s.kidsPin.isNotBlank()) askPin(str(R.string.pin_title_parental), PinMode.VERIFY) { apply() } else apply()
     }
 
     // ---- Recherche (v0.5) -------------------------------------------------------------------

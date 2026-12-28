@@ -53,6 +53,7 @@ import be.lumen.tv.model.HdmiInput
 import be.lumen.tv.model.HomeContainer
 import be.lumen.tv.model.HomeItem
 import be.lumen.tv.model.RowKind
+import be.lumen.tv.model.HomeScenario
 import be.lumen.tv.model.InputState
 import be.lumen.tv.model.Weather
 import be.lumen.tv.ui.AppPickerTarget
@@ -158,7 +159,8 @@ fun HomeScreen(vm: MainViewModel) {
                 .offset { shift }
                 .padding(horizontal = 32.dp, vertical = 22.dp),
         ) {
-            TopBar(vm, settings, clock.time, if (layout.capsule.date) clock.date else null, weather, network, inputs)
+            val zen = layout.scenario == HomeScenario.ZEN
+            TopBar(vm, settings, if (zen) "" else clock.time, if (layout.capsule.date && !zen) clock.date else null, weather, network, inputs)
             Spacer(Modifier.height(12.dp))
             if (media != null || note != null) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -177,7 +179,9 @@ fun HomeScreen(vm: MainViewModel) {
                 Spacer(Modifier.height(8.dp))
             }
 
-            LazyColumn(
+            if (zen) {
+                ZenClock(clock.time, clock.date, weather, Modifier.weight(1f))
+            } else LazyColumn(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
                 contentPadding = PaddingValues(bottom = 96.dp),
@@ -361,7 +365,7 @@ private fun StatusCapsule(settings: AppSettings, weather: Weather?, network: Net
     Row(
         Modifier
             .semantics { contentDescription = description }
-            .background(LumenColors.Card.copy(alpha = 0.72f), RoundedCornerShape(999.dp))
+            .background(LumenColors.surface(0.72f), RoundedCornerShape(999.dp))
             .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -396,3 +400,20 @@ private fun StatusCapsule(settings: AppSettings, weather: Weather?, network: Net
 }
 
 private data class CapsulePart(val text: String, val dot: InputState? = null)
+
+/** Scénario Zen : grande horloge centrée, date et météo ; les rangées restent dans la mise en page, masquées. */
+@Composable
+private fun ZenClock(time: String, date: String, weather: Weather?, modifier: Modifier = Modifier) {
+    Column(
+        modifier
+            .fillMaxWidth()
+            .testTag(TestTags.ZEN_CLOCK)
+            .padding(bottom = 80.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(time, fontSize = 72.sp, fontWeight = FontWeight.Bold, color = Color.White, letterSpacing = (-2).sp)
+        val line = listOfNotNull(date, weather?.let { stringResource(R.string.capsule_weather, it.temperatureC, it.place) }).joinToString(" · ")
+        Text(line, fontSize = 14.sp, color = LumenColors.Light)
+    }
+}

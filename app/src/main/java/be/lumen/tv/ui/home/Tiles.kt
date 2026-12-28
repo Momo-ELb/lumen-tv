@@ -45,6 +45,7 @@ import be.lumen.tv.model.HdmiInput
 import be.lumen.tv.model.InputAssignment
 import be.lumen.tv.model.InputState
 import be.lumen.tv.model.TvApp
+import be.lumen.tv.ui.components.AppIcon
 import be.lumen.tv.ui.components.FocusSurface
 import be.lumen.tv.ui.components.tileShape
 import be.lumen.tv.ui.theme.LumenColors
@@ -230,7 +231,7 @@ fun AppTile(
             .height(width * 9 / 16)
             .semantics { contentDescription = if (locked) lockedLabel else name },
         shape = shape,
-        container = LumenColors.Card.copy(alpha = 0.85f),
+        container = LumenColors.surface(0.85f),
         glowColor = Color.White.copy(alpha = 0.4f),
         borderInset = 2.dp,
     ) {
@@ -271,7 +272,7 @@ private fun BoxScope.AppTileContent(app: TvApp, custom: AppCustom, name: String,
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = if (custom.hideLabel) Arrangement.Center else Arrangement.Start,
         ) {
-            AsyncImage(model = app.icon, contentDescription = null, modifier = Modifier.size(width * 0.2f))
+            AppIcon(app, width * 0.2f)
             if (!custom.hideLabel) {
                 Spacer(Modifier.width(8.dp))
                 Text(name, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = labelColor, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -299,7 +300,7 @@ fun FolderTile(
             .height(width * 9 / 16)
             .semantics { contentDescription = description },
         shape = RoundedCornerShape(8.dp),
-        container = LumenColors.Card.copy(alpha = 0.85f),
+        container = LumenColors.surface(0.85f),
         glowColor = Color.White.copy(alpha = 0.4f),
         borderInset = 2.dp,
     ) {
@@ -318,7 +319,7 @@ fun FolderTile(
                                     .background(LumenColors.CardAlt, RoundedCornerShape(3.dp)),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                AsyncImage(model = app.icon, contentDescription = null, modifier = Modifier.size(width * 0.1f))
+                                AppIcon(app, width * 0.1f)
                             }
                         }
                     }

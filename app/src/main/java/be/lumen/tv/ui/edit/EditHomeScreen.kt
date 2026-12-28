@@ -426,6 +426,7 @@ private fun GlobalPanel(layout: HomeLayout, vm: MainViewModel) {
     val capsule = layout.capsule
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SectionLabel(stringResource(R.string.edit_global))
+        PillButton(stringResource(R.string.edit_open_appearance), onClick = { vm.navigate(Screen.Appearance) })
         ChoiceRow(
             label = stringResource(R.string.edit_ui_scale),
             options = listOf(

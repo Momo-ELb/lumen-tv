@@ -12,6 +12,8 @@ import be.lumen.tv.data.DeviceStatusRepository
 import be.lumen.tv.data.InputsRepository
 import be.lumen.tv.data.SettingsRepository
 import be.lumen.tv.data.WallpaperRepository
+import be.lumen.tv.data.IconPackRepository
+import be.lumen.tv.data.WallpaperColorsRepository
 import be.lumen.tv.data.content.TvContentRepository
 import be.lumen.tv.data.media.NowPlayingRepository
 import be.lumen.tv.model.AppSettings
@@ -87,7 +89,7 @@ class PhoneAndContentSpec {
         vm = ownedViewModel(store) {
             MainViewModel(
                 app, settings, InputsRepository(app), AppsRepository(app), wallpapers, Fixtures.weather,
-                DeviceStatusRepository(app), TvContentRepository(app), NowPlayingRepository(app),
+                DeviceStatusRepository(app), TvContentRepository(app), NowPlayingRepository(app), IconPackRepository(app), WallpaperColorsRepository(app),
             )
         }
         waitFor { vm.apps.value.size == Fixtures.apps.size && vm.settings.value.homeLayout.dock.items.size == 3 }

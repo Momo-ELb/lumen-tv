@@ -34,6 +34,14 @@ Dernière vérification des versions : 27/12/2026.
   `MEDIA_CONTENT_CONTROL`, réservée au système) ; la bibliothèque Media3 n'apporte rien de plus pour lire les
   sessions des autres apps.
 
+## Veille Android avant la v0.6 (28/12/2026)
+
+- `androidx.palette:palette` 1.1.0 (stable, oct. 2026) : `palette-ktx` est maintenant vide, tout est dans `palette`.
+- `Modifier.blur` utilise `RenderEffect` à partir d'Android 12 et ne fait rien en dessous (AG9 : Android 9/10).
+- Polices : Google Fonts (SIL OFL). Instances statiques 400 et 700 tirées des fichiers variables avec fontTools
+  (`fonttools varLib.instancer Lexend[wght].ttf wght=700`) : pas d'API de variation à l'exécution ; licences dans
+  `app/src/main/assets/licenses/`.
+
 ## Pourquoi Kotlin 2.4 et pas 2.5
 
 Kotlin 2.5.0 est sorti le 02/12/2026, mais Dagger / Hilt 2.61 (dernière version) lit les métadonnées Kotlin

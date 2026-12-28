@@ -31,6 +31,16 @@
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="content" />
         </intent>
+        <!-- Packs d'icônes (format appfilter.xml des launchers classiques) -->
+        <intent>
+            <action android:name="org.adw.launcher.THEMES" />
+        </intent>
+        <intent>
+            <action android:name="com.gau.go.launcherex.theme" />
+        </intent>
+        <intent>
+            <action android:name="com.novalauncher.THEME" />
+        </intent>
         <!-- TvProvider (Watch Next, chaînes et programmes des apps) -->
         <provider android:authorities="android.media.tv" />
     </queries>

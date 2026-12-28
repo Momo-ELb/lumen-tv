@@ -14,6 +14,9 @@ sealed class Screen {
     /** « Depuis mon téléphone » : QR code, photos et vidéos reçues. */
     object Phone : Screen()
 
+    /** Apparence : thème, focus, police, surfaces, icônes, looks et scénarios (v0.6). */
+    object Appearance : Screen()
+
     /** Lecture plein écran d'une vidéo reçue ou partagée. */
     data class Video(val path: String) : Screen()
 }

@@ -45,6 +45,13 @@ app/src/main/java/be/lumen/tv/
   share/                   ShareReceiverActivity « Utiliser dans Lumen TV » (ACTION_SEND image / vidéo)
   data/WeatherRepository   Open-Meteo (géocodage + météo courante)
   data/DeviceStatusRepository réseau (Wi-Fi / Ethernet), stockage et mémoire libres (capsule, widget Système)
+  data/IconPackRepository  packs d'icônes installés (appfilter.xml) ; data/WallpaperColorsRepository : Palette
+  model/Appearance.kt      Appearance (thème, couleurs du fond, focus, police, surfaces, icônes), SavedLook,
+                           HomeScenario + HomeLayout.withScenario (Par défaut, Zen, Cinéma, Mosaïque, Bureau)
+  ui/theme/Theme.kt        ThemePalette (5 thèmes + teinte du fond), LumenColors (états Compose lus partout),
+                           LumenFonts (polices embarquées res/font, licences OFL dans assets/licenses)
+  ui/appearance/           AppearanceScreen (scénario, thème, focus, police, surfaces, icônes, looks)
+  ui/components/AppIcon    icône d'app dans le style choisi (original, plaque, contour, néon)
   dream/LumenDreamService  écran de veille (fond + horloge + pixel shift)
   ui/home/                 HomeScreen (capsule + rangées), HomeRows (Sources, apps, widgets), Dock, Tiles,
                            ContentRows (Reprendre, rangée d'app, mini-lecteur, note, demande de permission)
@@ -292,12 +299,24 @@ ci-dessous regroupent les features retenues.
 - Limites : seules les apps qui publient dans le TvProvider apparaissent (Google TV peut en garder certaines pour
   lui) ; les vidéos ne sont pas encore des fonds d'écran (v0.7).
 
-### v0.6 — apparence
-- Scénarios d'accueil : mises en page complètes (Par défaut = accueil A, Zen, Cinéma, Mosaïque, Bureau)
-- Thèmes prêts et couleurs tirées du fond (Palette)
-- Effets de focus au choix, polices (libres de droits, embarquées), looks enregistrés (apparence en JSON)
-- Verre et flou : `RenderEffect` (Android 12+). Repli translucide sans flou sur la AG9, qui n'a pas Android 12.
-- Packs d'icônes (format `appfilter.xml`) et styles d'icônes générés à partir du logo (plaque, contour, néon…)
+### v0.6 (livrée) — apparence
+- Maquettes : canvas Claude Design, ligne « v0.6 — apparence » (écran Apparence, scénarios d'accueil).
+- Écran Apparence (Réglages rapides, Modifier l'accueil, recherche) ; tout s'applique tout de suite. L'apparence est
+  enregistrée en JSON (`AppSettings.appearance`, clé `appearance`).
+- Scénarios d'accueil (`HomeLayout.withScenario`, `HomeLayout.scenario`) : Par défaut (accueil A), Zen (grande
+  horloge + Dock, rangées masquées mais gardées), Cinéma (Reprendre et rangées des apps d'abord, Projecteur, voile
+  ≥ 70 %), Mosaïque (grilles), Bureau (widgets en haut). Les apps, dossiers et rangées sont toujours gardés.
+- Thèmes Nuit (d'origine), Ardoise, Océan, Forêt, Sable ; option « Couleurs du fond » : accent (halo, choix) et
+  surfaces teintés par androidx.palette à partir du fond d'écran. `LumenColors` lit des états Compose : aucun écran
+  ne reçoit les couleurs en paramètre.
+- Effets de focus : Halo (d'origine), Bord, Zoom, Sobre — toujours via `FocusSurface`.
+- Polices embarquées sous licence SIL OFL (Lexend, Nunito, Atkinson Hyperlegible, Space Grotesk) ou celle du système.
+- Surfaces Opaques / Translucides / Verre ; en verre, fond flouté par `Modifier.blur` (RenderEffect, Android 12+),
+  sans flou sur la AG9.
+- Packs d'icônes installés (actions `org.adw.launcher.THEMES`, `com.gau.go.launcherex.theme`,
+  `com.novalauncher.THEME`, fichier `appfilter.xml` en res/xml ou en assets) ; styles d'icônes générés à partir de
+  l'icône de l'app : Original, Plaque (couleur dominante), Contour (gris), Néon (accent).
+- Looks enregistrés (12 au plus) : enregistrer, appliquer, renommer, supprimer.
 
 ### v0.7 — fonds et écran de veille
 - Navigateur Pexels (photos et vidéos par thème et couleur ; clé API Pexels gratuite, saisie depuis le téléphone)
@@ -323,7 +342,9 @@ ci-dessous regroupent les features retenues.
 
 ## Conventions
 
-- Tout élément focusable passe par `FocusSurface` (bord blanc + zoom + halo) pour rester cohérent.
+- Tout élément focusable passe par `FocusSurface` (effet de focus choisi dans Apparence) pour rester cohérent.
+- Couleurs : `LumenColors` (thème actif) ; cartes de l'accueil avec `LumenColors.surface(alpha)` et
+  `LumenColors.surfaceBorder` pour suivre le style de surfaces. Pas de couleur de thème en dur dans un écran.
 - Commentaires et docs en français, termes techniques en anglais (focus, passthrough, keystore…). Textes de l'UI
   uniquement dans `strings.xml` (EN / FR / NL), avec `start` / `end` plutôt que `left` / `right` (arabe prévu).
 - Accessibilité : chaque tuile ou bouton sans texte visible a une `contentDescription` lisible par TalkBack.

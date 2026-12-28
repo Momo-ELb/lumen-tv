@@ -56,8 +56,8 @@ fun Dock(
 ) {
     val tileWidth = 96.dp * config.size.scale
     val (background, border) = when (config.surface) {
-        DockSurface.DARK -> Color(0xFF09090B).copy(alpha = 0.94f) to Color.White.copy(alpha = 0.14f)
-        DockSurface.TRANSLUCENT -> LumenColors.Card.copy(alpha = 0.62f) to Color.White.copy(alpha = 0.14f)
+        DockSurface.DARK -> Color(0xFF09090B).copy(alpha = 0.94f) to LumenColors.surfaceBorder
+        DockSurface.TRANSLUCENT -> LumenColors.surface(0.62f) to LumenColors.surfaceBorder
         DockSurface.NONE -> Color.Transparent to Color.Transparent
     }
     val dockLabel = stringResource(R.string.dock)

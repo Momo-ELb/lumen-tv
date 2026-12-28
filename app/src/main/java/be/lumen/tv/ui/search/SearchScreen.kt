@@ -77,6 +77,7 @@ internal data class LumenEntry(
 internal val lumenEntries = listOf(
     LumenEntry(R.string.decoration, R.string.app_name, R.string.search_kw_decoration, Screen.Decoration),
     LumenEntry(R.string.edit_title, R.string.app_name, R.string.search_kw_edit_home, Screen.EditHome),
+    LumenEntry(R.string.lumen_appearance, R.string.app_name, R.string.search_kw_appearance, Screen.Appearance),
     LumenEntry(R.string.search_entry_dock, R.string.edit_title, R.string.search_kw_dock, Screen.EditHome),
     LumenEntry(R.string.quick_settings, R.string.app_name, R.string.search_kw_settings, Screen.Settings),
     LumenEntry(R.string.search_entry_kids, R.string.quick_settings, R.string.search_kw_kids, Screen.Settings),

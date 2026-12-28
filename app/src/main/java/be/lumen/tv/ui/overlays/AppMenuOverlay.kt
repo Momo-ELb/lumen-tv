@@ -34,12 +34,12 @@ import be.lumen.tv.model.HomeItem
 import be.lumen.tv.model.RowArrangement
 import be.lumen.tv.ui.AppMenuPage
 import be.lumen.tv.ui.AppMenuState
+import be.lumen.tv.ui.components.AppIcon
 import be.lumen.tv.ui.components.OverlayMenuItem
 import be.lumen.tv.ui.components.OverlayScrim
 import be.lumen.tv.ui.home.displayName
 import be.lumen.tv.ui.home.rowTitle
 import be.lumen.tv.ui.theme.LumenColors
-import coil.compose.AsyncImage
 
 /** Une ligne du menu : libellé, action, couleur (rouge pour Désinstaller). */
 private data class MenuEntry(val label: String, val color: Color = Color.White, val action: () -> Unit)
@@ -96,7 +96,7 @@ fun AppMenuOverlay(state: AppMenuState, settings: AppSettings, vm: MainViewModel
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                AsyncImage(model = app.icon, contentDescription = null, modifier = Modifier.size(28.dp))
+                AppIcon(app, 28.dp)
                 Spacer(Modifier.width(10.dp))
                 Column {
                     Text(name, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White)

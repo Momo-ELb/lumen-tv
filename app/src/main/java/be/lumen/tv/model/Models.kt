@@ -101,6 +101,8 @@ data class TvApp(
     val banner: Drawable?,
     val isLeanback: Boolean,
     val category: AppCategory = AppCategory.OTHER,
+    /** Activité de lancement (clé des packs d'icônes : « paquet/activité »). */
+    val activityName: String = "",
 )
 
 /** Fond d'écran choisi. Sérialisé en texte dans DataStore. */
@@ -289,6 +291,9 @@ data class AppSettings(
     val lastInput: String = "",
     /** Note envoyée depuis le téléphone, affichée sur l'accueil jusqu'à son expiration. */
     val homeNote: HomeNote? = null,
+    /** Thème, focus, police, surfaces, icônes (v0.6). */
+    val appearance: Appearance = Appearance(),
+    val savedLooks: List<SavedLook> = emptyList(),
 ) {
     /** Apps autorisées en mode enfants : celles placées sur l'accueil hors rangées masquées pour les enfants. */
     val kidsAllowedApps: Set<String> get() = homeLayout.allPackages(includeKidsHidden = false)

@@ -14,6 +14,8 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import be.lumen.tv.model.AppCustom
+import be.lumen.tv.model.Appearance
+import be.lumen.tv.model.SavedLook
 import be.lumen.tv.model.AppSettings
 import be.lumen.tv.model.HomeLayout
 import be.lumen.tv.model.HomeNote
@@ -64,6 +66,8 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         val LAST_APP = stringPreferencesKey("last_app")
         val LAST_INPUT = stringPreferencesKey("last_input")
         val HOME_NOTE = stringPreferencesKey("home_note")
+        val APPEARANCE = stringPreferencesKey("appearance")
+        val SAVED_LOOKS = stringPreferencesKey("saved_looks")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { fromPrefs(it) }
@@ -151,6 +155,8 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
             lastApp = p[K.LAST_APP] ?: "",
             lastInput = p[K.LAST_INPUT] ?: "",
             homeNote = p[K.HOME_NOTE]?.let { runCatching { HomeNote.fromJson(JSONObject(it)) }.getOrNull() },
+            appearance = p[K.APPEARANCE]?.let { runCatching { Appearance.fromJson(JSONObject(it)) }.getOrNull() } ?: Appearance(),
+            savedLooks = SavedLook.listFromJson(p[K.SAVED_LOOKS]),
         )
     }
 
@@ -195,6 +201,8 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         p[K.LAST_INPUT] = s.lastInput
         val note = s.homeNote
         if (note == null) p.remove(K.HOME_NOTE) else p[K.HOME_NOTE] = note.toJson().toString()
+        p[K.APPEARANCE] = s.appearance.toJson().toString()
+        p[K.SAVED_LOOKS] = SavedLook.listToJson(s.savedLooks)
     }
 
     private fun String?.toLineSet(): Set<String> = this?.split('\n')?.filter { it.isNotBlank() }?.toSet() ?: emptySet()

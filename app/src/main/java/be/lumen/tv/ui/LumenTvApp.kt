@@ -31,6 +31,10 @@ import be.lumen.tv.ui.overlays.SharedDialog
 import be.lumen.tv.ui.phone.PhoneScreen
 import be.lumen.tv.ui.phone.VideoPlayerScreen
 import be.lumen.tv.ui.search.SearchScreen
+import be.lumen.tv.ui.appearance.AppearanceScreen
+import be.lumen.tv.ui.theme.LumenColors
+import be.lumen.tv.ui.theme.LumenFonts
+import androidx.tv.material3.LocalTextStyle
 import be.lumen.tv.ui.overlays.RenameDialog
 import be.lumen.tv.ui.remap.RemapScreen
 import be.lumen.tv.ui.settings.QuickSettingsScreen
@@ -51,7 +55,12 @@ fun LumenTvApp(vm: MainViewModel) {
     val proposal by vm.proposal.collectAsState()
     val shared by vm.shared.collectAsState()
     val inputs by vm.inputs.collectAsState()
+    val imageColors by vm.imageColors.collectAsState()
     val context = LocalContext.current
+
+    // Apparence (v0.6) : couleurs, focus, surfaces et style d'icônes lus par tous les écrans.
+    LaunchedEffect(settings.appearance, imageColors) { LumenColors.apply(settings.appearance, imageColors) }
+    val fontFamily = LumenFonts.of(settings.appearance.font)
 
     LaunchedEffect(message) {
         message?.let {
@@ -68,7 +77,10 @@ fun LumenTvApp(vm: MainViewModel) {
     // Taille du contenu : on agrandit ou réduit toute l'interface en changeant la densité.
     val density = LocalDensity.current
     val factor = settings.homeLayout.uiScale.factor
-    CompositionLocalProvider(LocalDensity provides Density(density.density * factor, density.fontScale)) {
+    CompositionLocalProvider(
+        LocalDensity provides Density(density.density * factor, density.fontScale),
+        LocalTextStyle provides LocalTextStyle.current.copy(fontFamily = fontFamily ?: LocalTextStyle.current.fontFamily),
+    ) {
         Box(Modifier.fillMaxSize().background(Color.Black)) {
             when (val s = screen) {
                 Screen.Home -> HomeScreen(vm)
@@ -81,6 +93,7 @@ fun LumenTvApp(vm: MainViewModel) {
                 Screen.Search -> SearchScreen(vm, onBack = { vm.back() })
                 Screen.Phone -> PhoneScreen(vm, onBack = { vm.back() })
                 is Screen.Video -> VideoPlayerScreen(s.path, onDone = { vm.back() })
+                Screen.Appearance -> AppearanceScreen(vm, onBack = { vm.back() })
             }
 
             folderId?.let { id ->

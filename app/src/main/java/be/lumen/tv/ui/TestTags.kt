@@ -15,6 +15,8 @@ object TestTags {
     const val SEARCH = "search_screen"
     const val SEARCH_FIELD = "search_field"
     const val PHONE = "phone_screen"
+    const val APPEARANCE_SCREEN = "appearance_screen"
+    const val ZEN_CLOCK = "zen_clock"
     const val VIDEO = "video_screen"
     const val OPEN_SEARCH = "open_search"
     const val OPEN_PHONE = "open_phone"

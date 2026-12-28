@@ -43,7 +43,10 @@ import androidx.tv.material3.Glow
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
+import be.lumen.tv.model.FocusEffect
+import be.lumen.tv.model.SurfaceStyle
 import be.lumen.tv.ui.theme.LumenColors
+import android.os.Build
 import coil.compose.AsyncImage
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
@@ -68,6 +71,13 @@ fun FocusSurface(
     borderInset: Dp = 3.dp,
     content: @Composable BoxScope.() -> Unit,
 ) {
+    // Effet de focus choisi dans Apparence (v0.6) : même composant partout, réglage commun.
+    val effect = LumenColors.focus
+    val focusedScale = when (effect) {
+        FocusEffect.SUBTLE -> 1f
+        FocusEffect.ZOOM -> scale + ZOOM_EXTRA
+        FocusEffect.GLOW, FocusEffect.BORDER -> scale
+    }
     Surface(
         onClick = onClick,
         onLongClick = onLongClick,
@@ -81,18 +91,25 @@ fun FocusSurface(
             pressedContainerColor = focusedContainer,
             pressedContentColor = contentColor,
         ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = scale),
-        border = ClickableSurfaceDefaults.border(
-            focusedBorder = Border(BorderStroke(2.dp, Color.White), inset = borderInset, shape = shape),
-        ),
-        glow = if (glowColor != null) {
-            ClickableSurfaceDefaults.glow(focusedGlow = Glow(elevationColor = glowColor, elevation = 16.dp))
+        scale = ClickableSurfaceDefaults.scale(focusedScale = focusedScale),
+        border = if (effect == FocusEffect.ZOOM) {
+            ClickableSurfaceDefaults.border()
+        } else {
+            ClickableSurfaceDefaults.border(
+                focusedBorder = Border(BorderStroke(2.dp, Color.White), inset = borderInset, shape = shape),
+            )
+        },
+        glow = if (glowColor != null && effect == FocusEffect.GLOW) {
+            // Halo à la couleur d'accent du thème (blanc dans le thème Nuit), avec la transparence demandée.
+            ClickableSurfaceDefaults.glow(focusedGlow = Glow(elevationColor = LumenColors.Highlight.copy(alpha = glowColor.alpha), elevation = 16.dp))
         } else {
             ClickableSurfaceDefaults.glow()
         },
         content = content,
     )
 }
+
+private const val ZOOM_EXTRA = 0.04f
 
 /** Bouton pilule (blanc = action principale). */
 @Composable
@@ -139,7 +156,7 @@ fun RoundIconButton(
         onClick = onClick,
         modifier = modifier.size(size),
         shape = CircleShape,
-        container = LumenColors.Card.copy(alpha = 0.85f),
+        container = LumenColors.surface(0.85f),
         scale = 1.1f,
         borderInset = 2.dp,
     ) {
@@ -282,6 +299,13 @@ fun HintBar(vararg hints: Pair<String, String>, trailing: String? = null) {
 /** Fond d'écran plein écran + voile sombre (lisibilité, OLED). */
 @Composable
 fun Backdrop(model: Any?, dimPercent: Int, blur: Boolean, modifier: Modifier = Modifier) {
+    // Surfaces en verre : fond légèrement flouté (RenderEffect, Android 12+ ; sans effet sur la AG9).
+    val glass = LumenColors.surfaces == SurfaceStyle.GLASS && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val radius = when {
+        blur -> 10.dp
+        glass -> 6.dp
+        else -> 0.dp
+    }
     Box(modifier.fillMaxSize().background(Color.Black)) {
         if (model != null) {
             AsyncImage(
@@ -290,7 +314,7 @@ fun Backdrop(model: Any?, dimPercent: Int, blur: Boolean, modifier: Modifier = M
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .fillMaxSize()
-                    .then(if (blur) Modifier.blur(10.dp) else Modifier),
+                    .then(if (radius > 0.dp) Modifier.blur(radius) else Modifier),
             )
         }
         Box(

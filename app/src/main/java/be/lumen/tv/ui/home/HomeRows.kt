@@ -287,7 +287,7 @@ private fun WidgetCard(
             .width(160.dp)
             .height(65.dp),
         shape = RoundedCornerShape(9.dp),
-        container = LumenColors.Card.copy(alpha = 0.8f),
+        container = LumenColors.surface(0.8f),
         scale = 1.04f,
         borderInset = 2.dp,
     ) {

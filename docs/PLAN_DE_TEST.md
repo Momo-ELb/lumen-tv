@@ -236,6 +236,19 @@ connecté) et y lancer une vidéo quelques secondes.
 | B12.11 | Onglet Photos : envoyer une vidéo MP4 (< 300 Mo) | Reçue dans « Reçus » avec le symbole lecture ; OK = lecture plein écran (OK pause, ← → 10 s, Retour) ; appui long = supprimée |
 | B12.12 | Depuis une app de la TV (explorateur de fichiers), partager une image puis une vidéo → « Utiliser dans Lumen TV » | Fenêtre de choix : fond d'écran / image d'une tuile / garder ; vidéo : lire / garder |
 
+### B13 — Apparence (v0.6)
+| ID | Étapes | Attendu |
+|---|---|---|
+| B13.1 | Réglages rapides → Apparence → chaque thème | Surfaces et halo changent tout de suite, sans redémarrer |
+| B13.2 | « Couleurs du fond », puis changer de fond dans Décoration | L'accent suit le nouveau fond |
+| B13.3 | Effets de focus Halo / Bord / Zoom / Sobre, naviguer sur l'accueil | Effet visible et identique sur tuiles, boutons et Dock |
+| B13.4 | Chaque police | Tout le texte de l'interface change ; lisible à 3 m |
+| B13.5 | Surfaces Verre sur un émulateur Android 12+ puis sur Android 9 | Flou du fond sur 12+, translucide sans flou sur 9 |
+| B13.6 | Styles d'icônes (Bannières d'apps désactivées) | Plaque, Contour, Néon sur les tuiles et le Dock |
+| B13.7 | Installer un pack d'icônes (APK de launcher classique) et le choisir | Les icônes des apps couvertes par le pack changent |
+| B13.8 | Scénarios Zen, Cinéma, Mosaïque, Bureau puis Par défaut | Présentation changée ; aucune rangée ni app perdue au retour |
+| B13.9 | Enregistrer un look, changer de thème, réappliquer le look ; appui long → renommer, supprimer | Le look revient à l'identique |
+
 ---
 
 ## 4. Phase C — Sony AG9 (avec Mohamed)
@@ -263,6 +276,7 @@ adb shell dumpsys tv_input | grep -iE "TvInputInfo|hdmi|parent"   # référence 
 | C13 | Reprendre sur la AG9 (Netflix, YouTube, Prime Video, VRT MAX, Auvio) après `pm grant … READ_TV_LISTINGS` | Noter les apps qui publient dans Watch Next et celles qui n'apparaissent pas (limite de l'app, pas de Lumen) |
 | C14 | Accès aux notifications sur la AG9 : réglage Android présent ? Sinon commande `cmd notification allow_listener` | Mini-lecteur visible avec la musique ; noter le chemin du réglage dans `CLAUDE.md` |
 | C15 | Envoi d'une vidéo du vrai téléphone (MP4 et MOV d'iPhone) | Lecture plein écran fluide ; noter les formats qui ne passent pas |
+| C16 | Apparence sur la dalle OLED : thèmes, Verre (sans flou attendu), polices, Zen | Lisible à 3 m ; pas de saccade en changeant de thème ; noter la police préférée |
 
 ---
 

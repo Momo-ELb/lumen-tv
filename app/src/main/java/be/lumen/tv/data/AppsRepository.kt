@@ -34,6 +34,7 @@ class AppsRepository @Inject constructor(@ApplicationContext private val context
                 banner = runCatching { ri.activityInfo.loadBanner(pm) ?: ri.activityInfo.applicationInfo.loadBanner(pm) }.getOrNull(),
                 isLeanback = true,
                 category = categoryOf(ri),
+                activityName = ri.activityInfo.name.orEmpty(),
             )
         }
 
@@ -48,6 +49,7 @@ class AppsRepository @Inject constructor(@ApplicationContext private val context
                     banner = null,
                     isLeanback = false,
                     category = categoryOf(ri),
+                    activityName = ri.activityInfo.name.orEmpty(),
                 )
             }
         }

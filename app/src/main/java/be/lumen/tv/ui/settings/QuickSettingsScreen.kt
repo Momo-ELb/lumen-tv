@@ -107,6 +107,7 @@ fun QuickSettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
                 SectionLabel(stringResource(R.string.app_name))
                 SettingRow(title = stringResource(R.string.settings_hdmi_inputs), subtitle = assignedSummary, onClick = { vm.navigate(Screen.Assign(null)) }) { Chevron() }
                 SettingRow(title = stringResource(R.string.decoration), subtitle = stringResource(R.string.settings_decoration_desc), onClick = { vm.navigate(Screen.Decoration) }) { Chevron() }
+                SettingRow(title = stringResource(R.string.lumen_appearance), subtitle = stringResource(R.string.settings_appearance_desc), onClick = { vm.navigate(Screen.Appearance) }) { Chevron() }
                 SettingRow(
                     title = stringResource(R.string.settings_remap),
                     subtitle = when (val n = settings.keyMappings.count { it.isActive }) {

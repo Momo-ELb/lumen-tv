@@ -203,7 +203,7 @@ fun ContentPermissionCard(onResult: (Boolean) -> Unit, modifier: Modifier = Modi
             .testTag(TestTags.CONTENT_PERMISSION)
             .padding(horizontal = 6.dp, vertical = 8.dp)
             .width(550.dp)
-            .background(LumenColors.Card.copy(alpha = 0.86f), RoundedCornerShape(8.dp))
+            .background(LumenColors.surface(0.86f), RoundedCornerShape(8.dp))
             .border(1.dp, LumenColors.Border, RoundedCornerShape(8.dp))
             .padding(horizontal = 13.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -256,8 +256,8 @@ fun MiniPlayer(
             .testTag(TestTags.NOW_PLAYING)
             .width(390.dp)
             .height(44.dp)
-            .background(LumenColors.Card.copy(alpha = 0.82f), RoundedCornerShape(10.dp))
-            .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(10.dp))
+            .background(LumenColors.surface(0.82f), RoundedCornerShape(10.dp))
+            .border(1.dp, LumenColors.surfaceBorder, RoundedCornerShape(10.dp))
             .padding(start = 5.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(9.dp),
@@ -377,7 +377,7 @@ fun NoteCard(note: HomeNote, now: Long, onClear: () -> Unit, modifier: Modifier 
             .height(44.dp)
             .semantics { contentDescription = description },
         shape = RoundedCornerShape(10.dp),
-        container = LumenColors.Card.copy(alpha = 0.82f),
+        container = LumenColors.surface(0.82f),
         scale = 1.03f,
     ) {
         Row(Modifier.fillMaxSize()) {

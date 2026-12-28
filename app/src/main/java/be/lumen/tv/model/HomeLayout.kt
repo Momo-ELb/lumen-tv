@@ -162,6 +162,8 @@ data class HomeLayout(
     val folders: List<AppFolder> = emptyList(),
     val uiScale: UiScale = UiScale.NORMAL,
     val capsule: StatusCapsule = StatusCapsule(),
+    /** Dernier scénario appliqué (v0.6) ; ZEN change l'affichage (grande horloge, rangées masquées). */
+    val scenario: HomeScenario = HomeScenario.DEFAULT,
 ) {
 
     // ---- Lecture ---------------------------------------------------------------------------
@@ -324,6 +326,7 @@ data class HomeLayout(
         .put("folders", JSONArray().apply { folders.forEach { put(it.toJson()) } })
         .put("uiScale", uiScale.name)
         .put("capsule", capsule.toJson())
+        .put("scenario", scenario.name)
 
     companion object {
         const val SOURCES_ROW_ID = "sources"
@@ -362,6 +365,7 @@ data class HomeLayout(
                 folders = o.optJSONArray("folders").objects().mapNotNull(AppFolder::fromJson),
                 uiScale = runCatching { UiScale.valueOf(o.optString("uiScale")) }.getOrDefault(UiScale.NORMAL),
                 capsule = o.optJSONObject("capsule")?.let(StatusCapsule::fromJson) ?: StatusCapsule(),
+                scenario = runCatching { HomeScenario.valueOf(o.optString("scenario")) }.getOrDefault(HomeScenario.DEFAULT),
             )
         }
     }
