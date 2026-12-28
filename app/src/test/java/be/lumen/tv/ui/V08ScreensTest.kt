@@ -6,7 +6,11 @@ import be.lumen.tv.R
 import be.lumen.tv.data.WeatherRepository
 import be.lumen.tv.model.AppSettings
 import be.lumen.tv.model.GuestWifi
+import be.lumen.tv.model.HomeItem
+import be.lumen.tv.model.HomeLayout
 import be.lumen.tv.model.HomeNote
+import be.lumen.tv.model.HomeRow
+import be.lumen.tv.model.RowKind
 import be.lumen.tv.model.NamedUrl
 import be.lumen.tv.model.WidgetKind
 import be.lumen.tv.model.WidgetSettings
@@ -35,8 +39,17 @@ class V08ScreensTest : LumenAppTest() {
     @JvmField
     val weather: WeatherRepository = Fixtures.weather
 
+    /** Les widgets v0.8 en tête de l'accueil, sur deux rangées qui tiennent dans l'écran (LazyRow). */
+    private val widgetRows = HomeLayout(
+        rows = listOf(
+            HomeRow("w1", RowKind.WIDGETS, items = listOf(WidgetKind.CITIES, WidgetKind.AGENDA, WidgetKind.NEWS, WidgetKind.MARKETS).map { HomeItem.Widget(it) }),
+            HomeRow("w2", RowKind.WIDGETS, items = listOf(WidgetKind.NETWORK, WidgetKind.NOTE, WidgetKind.WIFI_QR).map { HomeItem.Widget(it) }),
+        ),
+    )
+
     private val configured: AppSettings
         get() = rich.copy(
+            homeLayout = widgetRows,
             widgets = WidgetSettings(
                 cities = listOf("Bruxelles", "Istanbul"),
                 calendars = listOf(NamedUrl("", FakeGallery.ICS_URL)),
@@ -82,7 +95,7 @@ class V08ScreensTest : LumenAppTest() {
 
     @Test
     fun widgets_vides_ou_sans_reseau() {
-        driver.reset(rich.copy(widgets = WidgetSettings(currencies = emptyList(), cryptos = emptyList())))
+        driver.reset(rich.copy(homeLayout = widgetRows, widgets = WidgetSettings(currencies = emptyList(), cryptos = emptyList())))
         compose.onNodeWithTag(TestTags.HOME).assertExists()
         assertTrue(driver.shows(driver.string(R.string.widget_cities_none)))
         assertTrue(driver.shows(driver.string(R.string.widget_agenda_none)))
@@ -106,7 +119,7 @@ class V08ScreensTest : LumenAppTest() {
             }
         }
         // Rien à montrer : un message.
-        driver.reset(rich.copy(widgets = WidgetSettings()))
+        driver.reset(rich.copy(homeLayout = widgetRows, widgets = WidgetSettings()))
         vm.openWidget(WidgetKind.WIFI_QR)
         compose.waitForIdle()
         assertTrue(driver.shows(driver.string(R.string.widget_wifi_none)))

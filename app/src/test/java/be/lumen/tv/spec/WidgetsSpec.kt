@@ -27,6 +27,7 @@ import be.lumen.tv.model.WidgetKind
 import be.lumen.tv.model.WidgetSettings
 import be.lumen.tv.model.WidgetSource
 import be.lumen.tv.model.WifiSecurity
+import be.lumen.tv.model.widgetKinds
 import be.lumen.tv.support.FakeGallery
 import be.lumen.tv.support.FakeHttp
 import be.lumen.tv.support.FakeTvProvider
@@ -147,7 +148,7 @@ class WidgetsSpec {
     fun sans_widget_reseau_rien_n_est_lu_sauf_dans_l_ecran_widgets() {
         val clockOnly = HomeLayout(rows = listOf(HomeRow("w", RowKind.WIDGETS, items = listOf(HomeItem.Widget(WidgetKind.CLOCK)))))
         runBlocking { settings.update { it.copy(homeLayout = clockOnly) } }
-        waitSettings { it.homeLayout == clockOnly }
+        waitSettings { it.homeLayout.widgetKinds() == setOf(WidgetKind.CLOCK) }
         http.requests.clear()
         vm.refreshWidgets(force = true)
         assertTrue(http.requests.isEmpty())
