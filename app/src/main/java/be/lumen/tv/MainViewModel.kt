@@ -1588,7 +1588,8 @@ class MainViewModel @Inject constructor(
     fun setPexelsKey(key: String) {
         update { it.copy(pexelsKey = key.trim()) }
         viewModelScope.launch {
-            settingsRepo.settings.first { it.pexelsKey == key.trim() }
+            // L'état du ViewModel (lu par loadPexels), pas seulement le DataStore : sinon l'ancienne clé peut partir.
+            settings.first { it.pexelsKey == key.trim() }
             if (key.isNotBlank()) pexelsSearch()
         }
     }
