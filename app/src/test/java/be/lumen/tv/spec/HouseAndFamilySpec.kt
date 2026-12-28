@@ -142,6 +142,7 @@ class HouseAndFamilySpec {
         tape("1234")
         tape("1234")
         waitFor { services().contains("lock/unlock") }
+        waitSettings { it.kidsPin == "1234" }
 
         vm.runEntity(entity("cover.porte_garage"))
         tape("0000")
@@ -219,6 +220,7 @@ class HouseAndFamilySpec {
         tape("4321")
         tape("4321")
         waitFor { http.requests.size > before }
+        waitSettings { it.kidsPin == "4321" }
         vm.toggleWebhookProtected(hook.id)
         assertNotNull(vm.pin.value)
         tape("4321")
@@ -328,7 +330,7 @@ class HouseAndFamilySpec {
         // Pas encore de code : on le crée.
         tape("1234")
         tape("1234")
-        val started = waitSettings { it.kidsTimer.running }.kidsTimer
+        val started = waitSettings { it.kidsTimer.running && it.kidsPin == "1234" }.kidsTimer
         assertEquals(30, started.minutes)
         val alarms = shadowOf(app.getSystemService(Context.ALARM_SERVICE) as AlarmManager)
         assertNotNull(alarms.nextScheduledAlarm)
