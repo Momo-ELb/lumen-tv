@@ -2,3 +2,4 @@
 # Tout autre bug, vulnérabilité ou point de sécurité fait échouer la CI.
 
 kotlin:S6474 projet # Dépendances contrôlées par la vérification OSV de security.yml (sur main et chaque lundi) et par Dependabot.
+xml:S5332 AndroidManifest.xml # v0.9 : Home Assistant, WLED, Hyperion, contrôle IP Bravia, Immich / WebDAV de la maison ne parlent que HTTP sur le réseau local ; autorisé par res/xml/network_security_config.xml, services Internet de Lumen en HTTPS.
