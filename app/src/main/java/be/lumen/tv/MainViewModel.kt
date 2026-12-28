@@ -41,6 +41,7 @@ import be.lumen.tv.data.gallery.PexelsPhoto
 import be.lumen.tv.data.gallery.PexelsRepository
 import be.lumen.tv.data.gallery.PexelsVideo
 import be.lumen.tv.data.gallery.PhotoServerRepository
+import be.lumen.tv.data.gallery.ServerError
 import be.lumen.tv.data.gallery.ServerException
 import be.lumen.tv.model.AlbumSettings
 import be.lumen.tv.model.AlbumSource
@@ -83,6 +84,21 @@ import be.lumen.tv.model.StatusCapsule
 import be.lumen.tv.model.UiScale
 import be.lumen.tv.model.UserCategory
 import be.lumen.tv.model.WidgetKind
+import be.lumen.tv.data.device.BraviaCommand
+import be.lumen.tv.data.device.TvDevicesRepository
+import be.lumen.tv.data.house.HouseRepository
+import be.lumen.tv.family.KidsTimerAlarm
+import be.lumen.tv.model.AmbientProvider
+import be.lumen.tv.model.AmbientSettings
+import be.lumen.tv.model.HaAction
+import be.lumen.tv.model.HaEntity
+import be.lumen.tv.model.HouseSettings
+import be.lumen.tv.model.KidsTimer
+import be.lumen.tv.model.WebhookButton
+import be.lumen.tv.model.WebhookMethod
+import be.lumen.tv.ui.BraviaStatus
+import be.lumen.tv.ui.DevicesUiState
+import be.lumen.tv.ui.HouseUiState
 import be.lumen.tv.model.BuiltInWallpaper
 import be.lumen.tv.model.HdmiInput
 import be.lumen.tv.model.InputAssignment
@@ -106,6 +122,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -177,6 +194,9 @@ class MainViewModel @Inject constructor(
     private val pexelsRepo: PexelsRepository,
     private val photoServers: PhotoServerRepository,
     private val widgetsRepo: WidgetsRepository,
+    private val houseRepo: HouseRepository,
+    private val devicesRepo: TvDevicesRepository,
+    private val timerAlarm: KidsTimerAlarm,
 ) : AndroidViewModel(app) {
 
     private fun str(id: Int, vararg args: Any): String = getApplication<Application>().getString(id, *args)
@@ -332,6 +352,26 @@ class MainViewModel @Inject constructor(
     private val _fieldPhoneText = MutableStateFlow<String?>(null)
     val fieldPhoneText: StateFlow<String?> = _fieldPhoneText
 
+    // ---- v0.9 : maison, appareils, famille ----------------------------------------------------
+
+    private val _house = MutableStateFlow(HouseUiState())
+
+    /** Entités Home Assistant (écran Maison, widget Maison). */
+    val house: StateFlow<HouseUiState> = _house
+    private var houseJob: Job? = null
+
+    private val _devices = MutableStateFlow(DevicesUiState())
+
+    /** Bluetooth, sorties audio, recopie d'écran et contrôle IP de la TV. */
+    val devices: StateFlow<DevicesUiState> = _devices
+
+    /** Lumen est au premier plan (éclairage d'ambiance) ; null tant que l'activité n'a pas encore été affichée. */
+    private val foreground = MutableStateFlow<Boolean?>(null)
+    private var timerJob: Job? = null
+
+    /** « C'est fini ! » : le minuteur enfant est arrivé à zéro. */
+    val timerFinished: Boolean get() = settings.value.kidsTimer.finished
+
     val builtInWallpapers: List<BuiltInWallpaper> get() = wallpaperRepo.builtIn
 
     init {
@@ -404,6 +444,31 @@ class MainViewModel @Inject constructor(
                 delay(NOTE_CHECK_MS)
             }
         }
+        // Minuteur enfant : une attente jusqu'à la fin, relancée à chaque changement (et au démarrage).
+        viewModelScope.launch {
+            settings.map { it.kidsTimer }.distinctUntilChanged().collect { watchTimer(it) }
+        }
+        // Éclairage d'ambiance : couleur du fond quand Lumen est à l'écran, éteint (ou rendu) sinon.
+        viewModelScope.launch {
+            combine(settings.map { it.wallpaper to it.ambient }.distinctUntilChanged(), foreground) { a, fg -> Triple(a.first, a.second, fg) }
+                .collect { (wallpaper, ambient, fg) -> if (fg != null) driveAmbient(wallpaper, ambient, fg) }
+        }
+        // Maison : relue quand le serveur change, puis toutes les 5 minutes si le widget Maison est sur l'accueil.
+        viewModelScope.launch {
+            settings.map { it.house.homeAssistant }.distinctUntilChanged().collect { config ->
+                if (config.configured) {
+                    refreshHouse()
+                } else {
+                    _house.value = HouseUiState()
+                }
+            }
+        }
+        viewModelScope.launch {
+            while (true) {
+                delay(HOUSE_REFRESH_MS)
+                if (WidgetKind.HOUSE in settings.value.homeLayout.widgetKinds() || _screen.value == Screen.House) refreshHouse(quiet = true)
+            }
+        }
         // Météo : première lecture puis toutes les 30 minutes.
         viewModelScope.launch {
             settingsRepo.settings.first()
@@ -419,6 +484,7 @@ class MainViewModel @Inject constructor(
     /** En mode enfants (avec un code défini), tout écran autre que l'accueil demande le code. */
     fun navigate(screen: Screen) {
         val s = settings.value
+        if (s.kidsTimer.finished && screen != Screen.Home) return
         if (screen != Screen.Home && s.kidsMode && s.kidsPin.isNotBlank()) {
             askPin(str(R.string.pin_title_parental), PinMode.VERIFY) { _screen.value = screen }
         } else {
@@ -427,6 +493,7 @@ class MainViewModel @Inject constructor(
     }
 
     fun back(): Boolean {
+        if (_pin.value == null && timerFinished) return true
         if (_field.value != null) {
             closeField()
             return true
@@ -480,7 +547,8 @@ class MainViewModel @Inject constructor(
     val hasOverlay: Boolean
         get() = _pin.value != null || _appMenu.value != null || _learning.value != null || _folder.value != null ||
             _picker.value != null || _rename.value != null || _appearance.value != null ||
-            _proposal.value != null || _shared.value != null || _field.value != null || _widgetDetail.value != null
+            _proposal.value != null || _shared.value != null || _field.value != null || _widgetDetail.value != null ||
+            timerFinished
 
     /** Retour à l'accueil (bouton Home), en fermant les fenêtres superposées. */
     fun goHome() {
@@ -510,6 +578,11 @@ class MainViewModel @Inject constructor(
             MainActivity.OPEN_REMAP -> { goHome(); navigate(Screen.Remap) }
             MainActivity.OPEN_SEARCH -> { goHome(); navigate(Screen.Search) }
             MainActivity.OPEN_PHONE -> { goHome(); navigate(Screen.Phone) }
+            MainActivity.OPEN_TIMER_DONE -> {
+                goHome()
+                val t = settings.value.kidsTimer
+                if (t.running && t.remainingMs(System.currentTimeMillis()) <= TIMER_GRACE_MS) finishTimer()
+            }
         }
     }
 
@@ -545,6 +618,7 @@ class MainViewModel @Inject constructor(
     /** Bascule sur une entrée HDMI ; une entrée verrouillée demande le code parental. */
     fun switchTo(input: HdmiInput) {
         val s = settings.value
+        if (blockedByTimer()) return
         if (input.inputId in s.lockedInputs && s.kidsPin.isNotBlank()) {
             askPin(str(R.string.pin_title_parental), PinMode.VERIFY) { doSwitch(input) }
         } else {
@@ -614,6 +688,7 @@ class MainViewModel @Inject constructor(
     /** Ouvre une app ; une app verrouillée demande le code parental. */
     fun launchApp(app: TvApp) {
         val s = settings.value
+        if (blockedByTimer()) return
         if (app.packageName in s.lockedApps && s.kidsPin.isNotBlank()) {
             askPin(str(R.string.pin_title_parental), PinMode.VERIFY) { doLaunch(app) }
         } else {
@@ -1267,6 +1342,7 @@ class MainViewModel @Inject constructor(
     /** Ouvre un programme dans son app ; en mode enfants, seulement les apps autorisées ; app verrouillée = code. */
     fun openContent(card: ContentCard) {
         val s = settings.value
+        if (blockedByTimer()) return
         if (s.kidsMode && card.packageName !in s.kidsAllowedApps) {
             toast(str(R.string.toast_kids_blocked))
             return
@@ -1734,7 +1810,14 @@ class MainViewModel @Inject constructor(
     }
 
     fun openWidget(kind: WidgetKind) {
-        _widgetDetail.value = kind
+        when (kind) {
+            WidgetKind.TIMER -> navigate(Screen.Timer)
+            WidgetKind.HOUSE -> {
+                _widgetDetail.value = kind
+                refreshHouse(quiet = true)
+            }
+            else -> _widgetDetail.value = kind
+        }
     }
 
     fun closeWidget() {
@@ -1802,6 +1885,326 @@ class MainViewModel @Inject constructor(
 
     fun editWifiPassword() = editField(str(R.string.wifi_password), settings.value.widgets.wifi.password, secret = true) { pass ->
         setWifi(settings.value.widgets.wifi.copy(password = pass))
+    }
+
+    // ---- Code parental pour les actions protégées (v0.9) -----------------------------------
+
+    /** Code parental puis [action] ; sans code défini, il faut d'abord en créer un. */
+    private fun withParentalPin(action: () -> Unit) {
+        if (settings.value.kidsPin.isBlank()) {
+            askPin(str(R.string.pin_title_create), PinMode.CREATE) { action() }
+        } else {
+            askPin(str(R.string.pin_title_parental), PinMode.VERIFY) { action() }
+        }
+    }
+
+    // ---- Maison : Home Assistant et webhooks (v0.9) ----------------------------------------
+
+    private fun updateHouse(block: (HouseSettings) -> HouseSettings) = update { it.copy(house = block(it.house)) }
+
+    /** Relit les entités ; [quiet] garde la liste affichée pendant la lecture (rafraîchissement de fond). */
+    fun refreshHouse(quiet: Boolean = false) {
+        val config = settings.value.house.homeAssistant
+        if (!config.configured) {
+            _house.value = HouseUiState()
+            return
+        }
+        houseJob?.cancel()
+        if (!quiet) _house.value = _house.value.copy(loading = true, error = null)
+        houseJob = viewModelScope.launch {
+            _house.value = try {
+                HouseUiState(entities = houseRepo.entities(config), loadedAt = System.currentTimeMillis())
+            } catch (e: ServerException) {
+                _house.value.copy(loading = false, error = e.error)
+            }
+        }
+    }
+
+    /** OK sur une entité : son action (allumer / éteindre, lancer, ouvrir…) ; code parental si elle est à risque. */
+    fun runEntity(entity: HaEntity) {
+        if (entity.action == HaAction.NONE) {
+            toast(str(R.string.house_read_only, entity.name))
+            return
+        }
+        val s = settings.value
+        if (entity.risky || (s.kidsMode && s.kidsPin.isNotBlank())) withParentalPin { doRunEntity(entity) } else doRunEntity(entity)
+    }
+
+    private fun doRunEntity(entity: HaEntity) {
+        val config = settings.value.house.homeAssistant
+        _house.value = _house.value.copy(busy = entity.id)
+        viewModelScope.launch {
+            try {
+                houseRepo.run(config, entity)
+                // Les capteurs mettent un instant à changer : on relit l'état juste après.
+                delay(HOUSE_RECHECK_MS)
+                _house.value = _house.value.copy(busy = null)
+                refreshHouse(quiet = true)
+            } catch (e: ServerException) {
+                _house.value = _house.value.copy(busy = null)
+                toast(str(R.string.house_command_failed, entity.name))
+            }
+        }
+    }
+
+    fun toggleHouseFavorite(entity: HaEntity) {
+        val favorites = settings.value.house.favorites
+        if (entity.id !in favorites && favorites.size >= HouseSettings.MAX_FAVORITES) {
+            toast(str(R.string.house_favorites_full, HouseSettings.MAX_FAVORITES))
+            return
+        }
+        updateHouse { h -> h.copy(favorites = if (entity.id in h.favorites) h.favorites - entity.id else (h.favorites + entity.id).take(HouseSettings.MAX_FAVORITES)) }
+    }
+
+    fun editHaUrl() = editField(str(R.string.house_ha_url), settings.value.house.homeAssistant.url, hint = str(R.string.house_ha_url_hint)) { url ->
+        updateHouse { it.copy(homeAssistant = it.homeAssistant.copy(url = url.trim())) }
+    }
+
+    fun editHaToken() = editField(str(R.string.house_ha_token), settings.value.house.homeAssistant.token, secret = true, hint = str(R.string.house_ha_token_hint)) { token ->
+        updateHouse { it.copy(homeAssistant = it.homeAssistant.copy(token = token.trim())) }
+    }
+
+    fun addWebhook() = editField(str(R.string.webhook_add), "", hint = str(R.string.webhook_url_hint)) { url ->
+        val clean = url.trim()
+        if (clean.isBlank()) return@editField
+        if (settings.value.house.webhooks.size >= HouseSettings.MAX_WEBHOOKS) {
+            toast(str(R.string.webhook_full, HouseSettings.MAX_WEBHOOKS))
+            return@editField
+        }
+        val name = HouseRepository.httpUrl(clean).substringAfter("://").substringBefore('/').substringBefore(':')
+        updateHouse { h -> h.copy(webhooks = (h.webhooks + WebhookButton(newId("hook"), name, clean)).take(HouseSettings.MAX_WEBHOOKS)) }
+    }
+
+    private fun updateWebhook(id: String, block: (WebhookButton) -> WebhookButton) =
+        updateHouse { h -> h.copy(webhooks = h.webhooks.map { if (it.id == id) block(it) else it }) }
+
+    fun renameWebhook(id: String) {
+        val hook = settings.value.house.webhooks.firstOrNull { it.id == id } ?: return
+        editField(str(R.string.webhook_name), hook.name) { name -> if (name.isNotBlank()) updateWebhook(id) { it.copy(name = name.trim()) } }
+    }
+
+    fun editWebhookUrl(id: String) {
+        val hook = settings.value.house.webhooks.firstOrNull { it.id == id } ?: return
+        editField(str(R.string.webhook_url), hook.url, hint = str(R.string.webhook_url_hint)) { url -> if (url.isNotBlank()) updateWebhook(id) { it.copy(url = url.trim()) } }
+    }
+
+    fun editWebhookBody(id: String) {
+        val hook = settings.value.house.webhooks.firstOrNull { it.id == id } ?: return
+        editField(str(R.string.webhook_body), hook.body, hint = str(R.string.webhook_body_hint)) { body -> updateWebhook(id) { it.copy(body = body.trim()) } }
+    }
+
+    fun toggleWebhookMethod(id: String) = updateWebhook(id) {
+        it.copy(method = if (it.method == WebhookMethod.POST) WebhookMethod.GET else WebhookMethod.POST)
+    }
+
+    /** Retirer la protection d'un webhook demande le code parental (sinon un enfant pourrait l'enlever). */
+    fun toggleWebhookProtected(id: String) {
+        val hook = settings.value.house.webhooks.firstOrNull { it.id == id } ?: return
+        if (hook.protected) withParentalPin { updateWebhook(id) { it.copy(protected = false) } } else updateWebhook(id) { it.copy(protected = true) }
+    }
+
+    fun removeWebhook(id: String) = updateHouse { h -> h.copy(webhooks = h.webhooks.filterNot { it.id == id }) }
+
+    fun fireWebhook(id: String) {
+        val hook = settings.value.house.webhooks.firstOrNull { it.id == id } ?: return
+        val s = settings.value
+        val run = {
+            viewModelScope.launch {
+                try {
+                    houseRepo.fire(hook)
+                    toast(str(R.string.webhook_sent, hook.name))
+                } catch (e: ServerException) {
+                    toast(str(R.string.webhook_failed, hook.name))
+                }
+            }
+            Unit
+        }
+        if (hook.protected || (s.kidsMode && s.kidsPin.isNotBlank())) withParentalPin(run) else run()
+    }
+
+    // ---- Éclairage d'ambiance : WLED / Hyperion (v0.9) -------------------------------------
+
+    private fun updateAmbient(block: (AmbientSettings) -> AmbientSettings) = update { it.copy(ambient = block(it.ambient)) }
+
+    /** Appelé par MainActivity (onResume / onPause). */
+    fun setForeground(visible: Boolean) {
+        foreground.value = visible
+    }
+
+    private suspend fun driveAmbient(wallpaper: WallpaperChoice, ambient: AmbientSettings, visible: Boolean) {
+        if (!ambient.active) return
+        runCatching {
+            when {
+                visible -> houseRepo.ambientColor(ambient, ambientColorOf(wallpaper))
+                ambient.offWhenLeaving -> houseRepo.ambientOff(ambient)
+            }
+        }.onFailure { Log.w(TAG, "Éclairage d'ambiance injoignable", it) }
+    }
+
+    /** Couleur vive du fond (palette) ; lumière chaude si le fond n'est pas une image (vidéo, album, aucun). */
+    private suspend fun ambientColorOf(wallpaper: WallpaperChoice): Int {
+        val model = wallpaperRepo.modelFor(wallpaper) ?: return DEFAULT_AMBIENT
+        val accent = runCatching { colorsRepo.colorsOf(model)?.accent }.getOrNull() ?: return DEFAULT_AMBIENT
+        return accent and 0xFFFFFF
+    }
+
+    fun setAmbientProvider(provider: AmbientProvider) = updateAmbient { it.copy(provider = provider) }
+
+    fun editAmbientUrl() = editField(str(R.string.ambient_url), settings.value.ambient.url, hint = str(R.string.ambient_url_hint)) { url ->
+        updateAmbient { it.copy(url = url.trim()) }
+    }
+
+    fun editAmbientToken() = editField(str(R.string.ambient_token), settings.value.ambient.token, secret = true) { token ->
+        updateAmbient { it.copy(token = token.trim()) }
+    }
+
+    fun setAmbientBrightness(percent: Int) = updateAmbient { it.copy(brightness = percent.coerceIn(10, 100)) }
+
+    fun setAmbientOffWhenLeaving(enabled: Boolean) = updateAmbient { it.copy(offWhenLeaving = enabled) }
+
+    /** Envoie tout de suite la couleur du fond, pour vérifier l'adresse. */
+    fun testAmbient() {
+        val s = settings.value
+        if (!s.ambient.active) {
+            toast(str(R.string.ambient_not_set))
+            return
+        }
+        viewModelScope.launch {
+            try {
+                houseRepo.ambientColor(s.ambient, ambientColorOf(s.wallpaper))
+                toast(str(R.string.ambient_test_ok))
+            } catch (e: ServerException) {
+                toast(str(if (e.error == ServerError.AUTH) R.string.ambient_test_auth else R.string.ambient_test_failed))
+            }
+        }
+    }
+
+    // ---- TV et appareils (v0.9) --------------------------------------------------------------
+
+    fun refreshDevices() {
+        viewModelScope.launch {
+            val apps = _apps.value
+            val state = withContext(Dispatchers.IO) {
+                _devices.value.copy(
+                    bluetooth = runCatching { devicesRepo.bluetoothDevices() }.getOrDefault(emptyList()),
+                    bluetoothAllowed = devicesRepo.bluetoothAllowed(),
+                    outputs = runCatching { devicesRepo.audioOutputs() }.getOrDefault(emptyList()),
+                    currentOutput = runCatching { devicesRepo.currentAudioOutput() }.getOrNull(),
+                    mirroring = TvDevicesRepository.mirroringApps(apps, getApplication<Application>().packageName),
+                )
+            }
+            _devices.value = state
+        }
+    }
+
+    fun editBraviaPsk() = editField(str(R.string.bravia_psk), settings.value.braviaPsk, secret = true, hint = str(R.string.bravia_psk_hint)) { psk ->
+        val key = psk.trim()
+        update { it.copy(braviaPsk = key) }
+        _devices.value = _devices.value.copy(bravia = BraviaStatus.UNKNOWN, braviaModel = "")
+        if (key.isNotBlank()) testBravia(key)
+    }
+
+    fun testBravia(psk: String = settings.value.braviaPsk) {
+        if (psk.isBlank()) {
+            toast(str(R.string.bravia_not_set))
+            return
+        }
+        _devices.value = _devices.value.copy(bravia = BraviaStatus.TESTING)
+        viewModelScope.launch {
+            _devices.value = try {
+                val model = TvDevicesRepository.modelOf(devicesRepo.bravia(psk, BraviaCommand.SYSTEM_INFO))
+                _devices.value.copy(bravia = BraviaStatus.OK, braviaModel = model)
+            } catch (e: ServerException) {
+                _devices.value.copy(bravia = if (e.error == ServerError.AUTH) BraviaStatus.AUTH else BraviaStatus.UNREACHABLE, braviaModel = "")
+            }
+        }
+    }
+
+    /** Veille de la TV (et des appareils HDMI-CEC avec Bravia Sync), ou écran éteint en gardant le son. */
+    fun tvCommand(command: BraviaCommand) {
+        val psk = settings.value.braviaPsk
+        if (psk.isBlank()) {
+            toast(str(R.string.bravia_not_set))
+            return
+        }
+        viewModelScope.launch {
+            try {
+                devicesRepo.bravia(psk, command)
+            } catch (e: ServerException) {
+                toast(str(if (e.error == ServerError.AUTH) R.string.bravia_auth_failed else R.string.bravia_unreachable))
+            }
+        }
+    }
+
+    fun openBluetoothSettings() = openSystemSettings(Settings.ACTION_BLUETOOTH_SETTINGS)
+
+    fun openSoundSettings() = openSystemSettings(Settings.ACTION_SOUND_SETTINGS)
+
+    private fun openSystemSettings(action: String) {
+        if (settings.value.kidsMode) {
+            toast(str(R.string.toast_kids_blocked))
+            return
+        }
+        val opened = listOf(action, Settings.ACTION_SETTINGS).any { a ->
+            runCatching { getApplication<Application>().startActivity(Intent(a).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
+        }
+        if (!opened) toast(str(R.string.toast_settings_unavailable))
+    }
+
+    // ---- Minuteur enfant (v0.9) -------------------------------------------------------------
+
+    private fun setTimer(timer: KidsTimer) = update { it.copy(kidsTimer = timer) }
+
+    /** Démarre le minuteur ([minutes]) ; le code parental est demandé (ou créé) d'abord. */
+    fun startTimer(minutes: Int) = withParentalPin {
+        val endsAt = System.currentTimeMillis() + minutes * MINUTE_MS
+        setTimer(KidsTimer(endsAt = endsAt, minutes = minutes))
+        timerAlarm.schedule(endsAt)
+        toast(str(R.string.timer_started, minutes))
+    }
+
+    /** Arrête le minuteur (en cours ou « C'est fini ! ») avec le code parental. */
+    fun stopTimer() = withParentalPin {
+        timerAlarm.cancel()
+        setTimer(KidsTimer(minutes = settings.value.kidsTimer.minutes))
+    }
+
+    /** Temps en plus avec le code parental : relance depuis maintenant (fini) ou prolonge (en cours). */
+    fun extendTimer(minutes: Int) = withParentalPin {
+        val t = settings.value.kidsTimer
+        val now = System.currentTimeMillis()
+        val endsAt = (if (t.running) maxOf(t.endsAt, now) else now) + minutes * MINUTE_MS
+        setTimer(t.copy(endsAt = endsAt, finished = false))
+        timerAlarm.schedule(endsAt)
+        toast(str(R.string.timer_extended, minutes))
+    }
+
+    /** Écran « C'est fini ! » : retour à l'accueil, fenêtres fermées, apps et entrées bloquées jusqu'au code. */
+    private fun finishTimer() {
+        timerAlarm.cancel()
+        val t = settings.value.kidsTimer
+        if (!t.running) return
+        goHome()
+        setTimer(t.copy(finished = true))
+    }
+
+    private fun watchTimer(timer: KidsTimer) {
+        timerJob?.cancel()
+        if (!timer.running) return
+        timerJob = viewModelScope.launch {
+            // Attente par petites étapes : l'horloge murale peut changer (mise à l'heure) pendant l'attente.
+            while (settings.value.kidsTimer.remainingMs(System.currentTimeMillis()) > 0) {
+                delay(minOf(settings.value.kidsTimer.remainingMs(System.currentTimeMillis()), TIMER_SECOND_MS * 30))
+            }
+            finishTimer()
+        }
+    }
+
+    /** Apps, entrées et contenus fermés pendant « C'est fini ! ». */
+    private fun blockedByTimer(): Boolean {
+        if (!settings.value.kidsTimer.finished) return false
+        toast(str(R.string.timer_blocked))
+        return true
     }
 
     // ---- Apparence, looks et scénarios (v0.6) ---------------------------------------------
@@ -1879,5 +2282,10 @@ class MainViewModel @Inject constructor(
         const val WIDGETS_MIN_AGE_MS = 25 * 60 * 1000L
         const val WIDGETS_DEBOUNCE_MS = 600L
         const val PEXELS = "Pexels"
+        const val HOUSE_REFRESH_MS = 5 * 60 * 1000L
+        const val HOUSE_RECHECK_MS = 900L
+        const val TIMER_GRACE_MS = 2_000L
+        const val TIMER_SECOND_MS = 1_000L
+        const val DEFAULT_AMBIENT = 0xFFB46E
     }
 }

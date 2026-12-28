@@ -1,10 +1,13 @@
 package be.lumen.tv.ui.home
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -30,6 +33,9 @@ import be.lumen.tv.model.NewsItem
 import be.lumen.tv.model.WidgetKind
 import be.lumen.tv.model.WidgetSource
 import be.lumen.tv.ui.components.QrImage
+import be.lumen.tv.ui.house.countdown
+import be.lumen.tv.ui.house.stateLabel
+import be.lumen.tv.ui.timer.rememberRemaining
 import be.lumen.tv.ui.theme.LumenColors
 import kotlinx.coroutines.delay
 import java.time.LocalDate
@@ -122,6 +128,33 @@ internal fun MoreWidget(kind: WidgetKind, data: WidgetData, onOpen: () -> Unit, 
                             Text(stringResource(R.string.widget_wifi_hint), fontSize = 8.sp, color = LumenColors.Light, maxLines = 1)
                         }
                     }
+                }
+            }
+        }
+        WidgetKind.HOUSE -> WidgetCard(stringResource(R.string.widget_house), onClick = onOpen, onLongClick = onEdit, width = 210.dp) {
+            when {
+                !data.houseConfigured -> Hint(stringResource(R.string.widget_house_none))
+                data.houseFavorites.isEmpty() -> Hint(stringResource(R.string.widget_house_no_favorites))
+                else -> data.houseFavorites.take(3).forEach { e ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(6.dp).background(if (e.active) LumenColors.On else LumenColors.Border, CircleShape))
+                        Text(e.name, fontSize = 9.sp, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        Text(stateLabel(e), fontSize = 8.sp, color = LumenColors.Light, maxLines = 1)
+                    }
+                }
+            }
+        }
+        WidgetKind.TIMER -> {
+            val timer = data.timer
+            val remaining = rememberRemaining(timer)
+            WidgetCard(stringResource(R.string.widget_timer), onClick = onOpen, onLongClick = onEdit) {
+                when {
+                    timer.finished -> Text(stringResource(R.string.timer_done_title), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = LumenColors.Standby)
+                    timer.running -> {
+                        Text(countdown(remaining), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                        Hint(stringResource(R.string.widget_timer_left))
+                    }
+                    else -> Hint(stringResource(R.string.widget_timer_off))
                 }
             }
         }

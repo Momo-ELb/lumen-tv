@@ -83,6 +83,7 @@ fun HomeScreen(vm: MainViewModel) {
     val network by vm.network.collectAsState()
     val widgets by vm.widgets.collectAsState()
     val internet by vm.internet.collectAsState()
+    val house by vm.house.collectAsState()
     val localIp = remember(network) { PhoneServer.localIpv4() }
     val content by vm.content.collectAsState()
     val nowPlaying by vm.nowPlaying.collectAsState()
@@ -255,6 +256,9 @@ fun HomeScreen(vm: MainViewModel) {
                                     ip = localIp,
                                     internet = internet,
                                     note = note,
+                                    houseFavorites = house.favorites(settings.house.favorites),
+                                    houseConfigured = settings.house.homeAssistant.configured,
+                                    timer = settings.kidsTimer,
                                 ),
                                 showAdd = !kids,
                                 onLastApp = vm::launchApp,

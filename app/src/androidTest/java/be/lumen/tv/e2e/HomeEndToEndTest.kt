@@ -9,6 +9,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.test.platform.app.InstrumentationRegistry
 import be.lumen.tv.MainActivity
 import be.lumen.tv.MainViewModel
+import be.lumen.tv.ui.Screen
 import be.lumen.tv.ui.TestTags
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
@@ -64,5 +65,17 @@ class HomeEndToEndTest {
     fun modifier_l_accueil_s_ouvre_depuis_l_accueil() {
         ok(TestTags.OPEN_EDIT_HOME)
         compose.onNodeWithTag(TestTags.EDIT_HOME).assertExists()
+    }
+
+    @Test
+    fun appareils_et_minuteur_s_ouvrent_et_retour_revient() {
+        listOf(Screen.Devices to TestTags.DEVICES_SCREEN, Screen.Timer to TestTags.TIMER_SCREEN, Screen.House to TestTags.HOUSE_SCREEN).forEach { (screen, tag) ->
+            compose.activityRule.scenario.onActivity { ViewModelProvider(it)[MainViewModel::class.java].navigate(screen) }
+            compose.waitForIdle()
+            compose.onNodeWithTag(tag).assertExists()
+            compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+            compose.waitForIdle()
+            compose.onNodeWithTag(TestTags.HOME).assertExists()
+        }
     }
 }

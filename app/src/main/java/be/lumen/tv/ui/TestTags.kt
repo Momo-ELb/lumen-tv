@@ -52,4 +52,10 @@ object TestTags {
     // v0.8 : widgets
     const val WIDGET_DETAIL = "widget_detail"
     const val WIDGETS_SCREEN = "widgets_screen"
+
+    // v0.9 : maison, appareils, famille
+    const val HOUSE_SCREEN = "house_screen"
+    const val DEVICES_SCREEN = "devices_screen"
+    const val TIMER_SCREEN = "timer_screen"
+    const val TIMER_DONE = "timer_done"
 }

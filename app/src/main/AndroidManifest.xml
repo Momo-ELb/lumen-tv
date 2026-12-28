@@ -4,6 +4,8 @@
     <!-- Launcher Android TV : télécommande uniquement, pas d'écran tactile -->
     <uses-feature android:name="android.software.leanback" android:required="true" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <!-- v0.9 : le Bluetooth sert seulement à afficher les appareils appairés ; la TV peut ne pas en avoir -->
+    <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
 
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Capsule d'état : Wi-Fi / Ethernet -->
@@ -16,6 +18,12 @@
     <!-- « Reprendre » et rangées de contenu : programmes publiés par les autres apps (TvProvider).
          Permission « dangereuse » : demandée à l'écran, ou adb shell pm grant (voir CLAUDE.md). -->
     <uses-permission android:name="android.permission.READ_TV_LISTINGS" />
+    <!-- TV et appareils (v0.9) : appareils Bluetooth appairés et leur batterie (« Appareils à proximité » sur 12+) -->
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <!-- Minuteur enfant (v0.9) : « C'est fini ! » à l'heure exacte même si une autre app est à l'écran.
+         Accordée d'office jusqu'à Android 12 ; sinon alarme à quelques minutes près. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
 
     <!-- Visibilité des apps (Android 11+) : apps TV, apps classiques (sideload), bascule d'entrée HDMI -->
     <queries>
@@ -54,7 +62,7 @@
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@style/Theme.LumenTv"
-        android:usesCleartextTraffic="false">
+        android:networkSecurityConfig="@xml/network_security_config">
 
         <activity
             android:name=".MainActivity"

@@ -12,7 +12,10 @@ enum class RowArrangement { LINE, GRID, SPOTLIGHT, FEATURED }
  * actualités RSS / Atom, marchés (BCE, crypto), réseau, note du téléphone, QR du Wi-Fi invités.
  */
 enum class WidgetKind {
-    CLOCK, WEATHER, SYSTEM, LAST_APP, CITIES, AGENDA, NEWS, MARKETS, NETWORK, NOTE, WIFI_QR;
+    CLOCK, WEATHER, SYSTEM, LAST_APP, CITIES, AGENDA, NEWS, MARKETS, NETWORK, NOTE, WIFI_QR,
+
+    /** v0.9 : favoris Home Assistant, minuteur enfant. */
+    HOUSE, TIMER;
 
     companion object {
         /** Widgets d'une nouvelle rangée de widgets. */

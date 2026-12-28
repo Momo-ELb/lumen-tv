@@ -79,8 +79,17 @@ class KeyRemapService : AccessibilityService() {
             return true
         }
 
-        if (!settings.remapEnabled) return false
         val currentRunner = runner ?: return false
+
+        // Minuteur enfant fini : les touches qui ouvriraient autre chose ramènent sur « C'est fini ! ».
+        if (settings.kidsTimer.finished && KeyNames.blockedWhenTimerDone(event.keyCode)) {
+            handler.removeCallbacks(longPress)
+            held = null
+            if (event.action == KeyEvent.ACTION_UP) currentRunner.openHome()
+            return true
+        }
+
+        if (!settings.remapEnabled) return false
 
         // Home renvoyé par nous-mêmes (comportement normal) : on le laisse passer.
         if (event.keyCode == KeyEvent.KEYCODE_HOME && SystemClock.uptimeMillis() - currentRunner.lastSelfHomeAt < SELF_HOME_GRACE_MS) {

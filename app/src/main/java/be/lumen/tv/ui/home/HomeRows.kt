@@ -36,6 +36,8 @@ import androidx.tv.material3.Text
 import be.lumen.tv.R
 import be.lumen.tv.data.NetworkKind
 import be.lumen.tv.data.SystemStats
+import be.lumen.tv.model.HaEntity
+import be.lumen.tv.model.KidsTimer
 import be.lumen.tv.model.HomeNote
 import be.lumen.tv.model.WidgetSettings
 import be.lumen.tv.model.WidgetsState
@@ -206,6 +208,10 @@ class WidgetData(
     val ip: String? = null,
     val internet: Boolean = false,
     val note: HomeNote? = null,
+    // v0.9
+    val houseFavorites: List<HaEntity> = emptyList(),
+    val houseConfigured: Boolean = false,
+    val timer: KidsTimer = KidsTimer(),
 )
 
 @Composable

@@ -41,6 +41,10 @@ import androidx.tv.material3.LocalTextStyle
 import be.lumen.tv.ui.overlays.RenameDialog
 import be.lumen.tv.ui.overlays.FieldDialog
 import be.lumen.tv.ui.overlays.WidgetDetail
+import be.lumen.tv.ui.devices.DevicesScreen
+import be.lumen.tv.ui.house.HouseScreen
+import be.lumen.tv.ui.timer.TimerDoneOverlay
+import be.lumen.tv.ui.timer.TimerScreen
 import be.lumen.tv.ui.widgets.WidgetsScreen
 import be.lumen.tv.ui.screensaver.InAppScreensaver
 import be.lumen.tv.ui.remap.RemapScreen
@@ -85,7 +89,7 @@ fun LumenTvApp(vm: MainViewModel) {
     // Retour : ferme d'abord une fenêtre superposée, puis revient à l'accueil ; sur l'accueil, ne fait rien.
     val hasOverlay = pin != null || appMenu != null || learning != null || folderId != null ||
         picker != null || rename != null || appearance != null || proposal != null || shared != null || field != null ||
-        widgetDetail != null
+        widgetDetail != null || settings.kidsTimer.finished
     BackHandler(enabled = screen != Screen.Home || hasOverlay) { vm.back() }
 
     // Taille du contenu : on agrandit ou réduit toute l'interface en changeant la densité.
@@ -119,6 +123,9 @@ fun LumenTvApp(vm: MainViewModel) {
                 is Screen.Video -> VideoPlayerScreen(s.path, onDone = { vm.back() })
                 Screen.Appearance -> AppearanceScreen(vm, onBack = { vm.back() })
                 Screen.Widgets -> WidgetsScreen(vm, onBack = { vm.back() })
+                Screen.House -> HouseScreen(vm, onBack = { vm.back() })
+                Screen.Devices -> DevicesScreen(vm, onBack = { vm.back() })
+                Screen.Timer -> TimerScreen(vm, onBack = { vm.back() })
             }
 
             folderId?.let { id ->
@@ -159,6 +166,8 @@ fun LumenTvApp(vm: MainViewModel) {
             widgetDetail?.let { kind -> WidgetDetail(vm, kind, widgetsData, settings) }
 
             field?.let { request -> FieldDialog(vm, request, upload, fieldPhoneText) }
+
+            if (settings.kidsTimer.finished) TimerDoneOverlay(vm, settings.kidsTimer, canStandby = settings.braviaPsk.isNotBlank())
 
             if (screensaver) InAppScreensaver(vm, settings)
 

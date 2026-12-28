@@ -9,6 +9,14 @@ import be.lumen.tv.data.net.HttpException
 import be.lumen.tv.data.net.HttpRequest
 import be.lumen.tv.data.net.HttpResponse
 import be.lumen.tv.data.widgets.WidgetsRepository
+import android.content.Context
+import be.lumen.tv.data.device.TvDevicesRepository
+import be.lumen.tv.data.house.HouseRepository
+import be.lumen.tv.family.KidsTimerAlarm
+import be.lumen.tv.model.AmbientProvider
+import be.lumen.tv.model.AmbientSettings
+import be.lumen.tv.model.HomeAssistantConfig
+import org.json.JSONObject
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.io.File
@@ -164,13 +172,79 @@ object FakeGallery {
         else -> null
     }
 
-    /** Un seul faux réseau pour tout : Pexels, Immich, WebDAV et les sources des widgets. */
+    // ---- v0.9 : Home Assistant, webhooks, WLED, Hyperion, contrôle IP Bravia ---------------------
+
+    const val HA_URL = "http://ha.test:8123"
+    const val HA_TOKEN = "ha-token"
+    val HA = HomeAssistantConfig(HA_URL, HA_TOKEN)
+    const val HOOK_OK = "http://hooks.test/doorbell"
+    const val HOOK_DOWN = "http://hooks.test/down"
+    const val WLED_URL = "wled.test"
+    const val HYPERION_URL = "hyperion.test"
+    const val BRAVIA_PSK = "1234"
+    val WLED = AmbientSettings(AmbientProvider.WLED, WLED_URL, brightness = 60)
+    val HYPERION = AmbientSettings(AmbientProvider.HYPERION, HYPERION_URL, token = "hyp-token", brightness = 50)
+
+    val HA_STATES = """[
+        {"entity_id":"light.salon","state":"on","attributes":{"friendly_name":"Lampe du salon"}},
+        {"entity_id":"light.cuisine","state":"off","attributes":{"friendly_name":"Plafonnier cuisine"}},
+        {"entity_id":"switch.ps5","state":"on","attributes":{"friendly_name":"Prise PS5"}},
+        {"entity_id":"scene.cinema","state":"scening","attributes":{"friendly_name":"Scène Cinéma"}},
+        {"entity_id":"script.bonne_nuit","state":"off","attributes":{"friendly_name":"Script Bonne nuit"}},
+        {"entity_id":"button.sonnette","state":"unknown","attributes":{}},
+        {"entity_id":"cover.volets_salon","state":"open","attributes":{"friendly_name":"Volets du salon"}},
+        {"entity_id":"cover.porte_garage","state":"closed","attributes":{"friendly_name":"Porte du garage"}},
+        {"entity_id":"lock.entree","state":"locked","attributes":{"friendly_name":"Serrure entrée"}},
+        {"entity_id":"sensor.humidite_chambre","state":"48","attributes":{"friendly_name":"Humidité chambre","unit_of_measurement":"%"}},
+        {"entity_id":"climate.thermostat","state":"heat","attributes":{"friendly_name":"Thermostat"}},
+        {"entity_id":"media_player.salon","state":"playing","attributes":{"friendly_name":"Enceinte"}},
+        {"entity_id":"zone.home","state":"0","attributes":{"friendly_name":"Maison"}},
+        {"entity_id":"update.core","state":"off","attributes":{}}
+    ]"""
+
+    const val HA_AREAS = "light.salon|Salon\nlight.cuisine|Cuisine\ncover.volets_salon|Salon\nscene.cinema|Salon\n" +
+        "lock.entree|\nsensor.humidite_chambre|Chambre des enfants\nzone.home|\n"
+
+    fun houseRoutes(request: HttpRequest): HttpResponse? {
+        val url = request.url
+        return when {
+            url.startsWith(HA_URL) -> when {
+                request.headers["Authorization"] != "Bearer $HA_TOKEN" -> HttpResponse(401, "401: Unauthorized")
+                url == "$HA_URL/api/states" -> HttpResponse(200, HA_STATES)
+                url == "$HA_URL/api/template" -> HttpResponse(200, HA_AREAS)
+                url.startsWith("$HA_URL/api/services/") -> HttpResponse(200, "[]")
+                else -> HttpResponse(404, "")
+            }
+            url == HOOK_OK -> HttpResponse(200, "ok")
+            url == HOOK_DOWN -> HttpResponse(500, "")
+            url == "http://$WLED_URL/json/state" -> HttpResponse(200, "{\"success\":true}")
+            url == "http://$HYPERION_URL:8090/json-rpc" ->
+                if (request.headers["Authorization"] == "token hyp-token") {
+                    HttpResponse(200, "{\"success\":true}")
+                } else {
+                    HttpResponse(200, "{\"command\":\"color\",\"error\":\"No Authorization\",\"success\":false}")
+                }
+            url.endsWith("/sony/system") -> when {
+                request.headers["X-Auth-PSK"] != BRAVIA_PSK -> HttpResponse(200, "{\"error\":[403,\"Forbidden\"],\"id\":3}")
+                JSONObject(request.body.orEmpty()).optString("method") == "getSystemInformation" ->
+                    HttpResponse(200, "{\"result\":[{\"product\":\"TV\",\"model\":\"KD-55AG9\"}],\"id\":3}")
+                else -> HttpResponse(200, "{\"result\":[],\"id\":1}")
+            }
+            else -> null
+        }
+    }
+
+    /** Un seul faux réseau pour tout : Pexels, Immich, WebDAV, widgets, maison et TV. */
     fun allRoutes(request: HttpRequest): HttpResponse = when {
         request.url.startsWith(PexelsRepository.BASE_URL) -> pexelsRoutes(request)
         request.url.startsWith(IMMICH_URL) -> immichRoutes(request)
         request.url.startsWith(DAV_URL) -> davRoutes(request)
-        else -> widgetRoutes(request) ?: throw IOException("offline: ${request.url}")
+        else -> houseRoutes(request) ?: widgetRoutes(request) ?: throw IOException("offline: ${request.url}")
     }
+
+    fun house(http: HttpClient = http()) = HouseRepository(http)
+    fun devices(context: Context, http: HttpClient = http()) = TvDevicesRepository(context, http)
+    fun timerAlarm(context: Context) = KidsTimerAlarm(context)
 
     fun widgets(http: HttpClient = http()) = WidgetsRepository(http)
 

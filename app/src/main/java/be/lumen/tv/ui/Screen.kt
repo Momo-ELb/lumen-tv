@@ -20,6 +20,11 @@ sealed class Screen {
     /** Réglages des widgets : villes, agendas, flux, devises, cryptos, Wi-Fi invités (v0.8). */
     object Widgets : Screen()
 
+    /** v0.9 : Maison (Home Assistant, webhooks), TV et appareils (Bravia, Bluetooth, audio, ambiance), minuteur. */
+    object House : Screen()
+    object Devices : Screen()
+    object Timer : Screen()
+
     /** Lecture plein écran d'une vidéo reçue ou partagée. */
     data class Video(val path: String) : Screen()
 }

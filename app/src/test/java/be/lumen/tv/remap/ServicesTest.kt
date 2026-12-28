@@ -19,6 +19,7 @@ import be.lumen.tv.MainActivity
 import be.lumen.tv.data.SettingsRepository
 import be.lumen.tv.dream.LumenDreamService
 import be.lumen.tv.model.AppSettings
+import be.lumen.tv.model.KidsTimer
 import be.lumen.tv.model.KeyAction
 import be.lumen.tv.model.KeyMapping
 import be.lumen.tv.model.WallpaperChoice
@@ -152,6 +153,22 @@ class ServicesTest {
         idleUntil { true }
         assertFalse(service.key(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_HOME))
         assertTrue(KeyRemapBridge.isServiceEnabled(app))
+    }
+
+    @Test
+    fun minuteur_fini_les_touches_ramenent_sur_lumen() {
+        runBlocking { settingsRepo.update { AppSettings(remapEnabled = false, kidsTimer = KidsTimer(endsAt = 1L, minutes = 30, finished = true)) } }
+        val service = Robolectric.buildService(KeyRemapService::class.java).create().get()
+        service.call("onServiceConnected")
+        // Même avec le remappeur coupé : Home et Entrée ramènent sur « C'est fini ! ».
+        idleUntil { service.key(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_TV_INPUT) }
+        assertTrue(service.key(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_TV_INPUT))
+        assertEquals(MainActivity.OPEN_HOME, startedTarget())
+        assertTrue(service.key(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_HOME))
+        // Chiffres du code parental, flèches et volume restent libres.
+        assertFalse(service.key(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_5))
+        assertFalse(service.key(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_LEFT))
+        assertFalse(service.key(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_VOLUME_UP))
     }
 
     @Test

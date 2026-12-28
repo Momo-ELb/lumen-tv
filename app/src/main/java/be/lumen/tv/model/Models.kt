@@ -329,6 +329,11 @@ data class AppSettings(
     val screensaver: ScreensaverSettings = ScreensaverSettings(),
     /** v0.8 : villes, agendas, flux, devises, cryptos et Wi-Fi invités des widgets. */
     val widgets: WidgetSettings = WidgetSettings(),
+    /** v0.9 : Home Assistant et webhooks, éclairage d'ambiance, clé du contrôle IP de la TV, minuteur enfant. */
+    val house: HouseSettings = HouseSettings(),
+    val ambient: AmbientSettings = AmbientSettings(),
+    val braviaPsk: String = "",
+    val kidsTimer: KidsTimer = KidsTimer(),
 ) {
     /** Apps autorisées en mode enfants : celles placées sur l'accueil hors rangées masquées pour les enfants. */
     val kidsAllowedApps: Set<String> get() = homeLayout.allPackages(includeKidsHidden = false)

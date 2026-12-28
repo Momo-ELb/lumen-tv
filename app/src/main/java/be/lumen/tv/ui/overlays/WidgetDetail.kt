@@ -39,6 +39,13 @@ import be.lumen.tv.ui.components.OverlayScrim
 import be.lumen.tv.ui.components.PillButton
 import be.lumen.tv.ui.components.QrImage
 import be.lumen.tv.ui.components.SectionLabel
+import be.lumen.tv.ui.Screen
+import be.lumen.tv.ui.house.EntityTile
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import be.lumen.tv.ui.home.agoText
 import be.lumen.tv.ui.home.changeColor
 import be.lumen.tv.ui.home.changeText
@@ -64,7 +71,11 @@ fun WidgetDetail(vm: MainViewModel, kind: WidgetKind, data: WidgetsState, settin
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(stringResource(titleOf(kind)), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.weight(1f))
-                if (kind != WidgetKind.WIFI_QR) PillButton(stringResource(R.string.widgets_refresh), onClick = { vm.refreshWidgets(force = true) })
+                when (kind) {
+                    WidgetKind.HOUSE -> PillButton(stringResource(R.string.house_open), onClick = { vm.closeWidget(); vm.navigate(Screen.House) })
+                    WidgetKind.WIFI_QR -> Unit
+                    else -> PillButton(stringResource(R.string.widgets_refresh), onClick = { vm.refreshWidgets(force = true) })
+                }
                 PillButton(stringResource(R.string.common_close), onClick = vm::closeWidget, modifier = Modifier.focusRequester(close), primary = true)
             }
             when (kind) {
@@ -73,6 +84,7 @@ fun WidgetDetail(vm: MainViewModel, kind: WidgetKind, data: WidgetsState, settin
                 WidgetKind.MARKETS -> MarketsList(data)
                 WidgetKind.CITIES -> CitiesList(data)
                 WidgetKind.WIFI_QR -> WifiDetail(settings)
+                WidgetKind.HOUSE -> HouseDetail(vm, settings)
                 else -> Unit
             }
         }
@@ -84,7 +96,28 @@ private fun titleOf(kind: WidgetKind): Int = when (kind) {
     WidgetKind.AGENDA -> R.string.widget_agenda
     WidgetKind.MARKETS -> R.string.widget_markets
     WidgetKind.CITIES -> R.string.widget_cities
+    WidgetKind.HOUSE -> R.string.widget_house
     else -> R.string.widget_wifi
+}
+
+/** Favoris Home Assistant : OK = commander sans quitter l'accueil. */
+@Composable
+private fun HouseDetail(vm: MainViewModel, settings: AppSettings) {
+    val house by vm.house.collectAsState()
+    val favorites = house.favorites(settings.house.favorites)
+    if (!settings.house.homeAssistant.configured) {
+        Text(stringResource(R.string.widget_house_none), fontSize = 10.sp, color = LumenColors.Muted)
+        return
+    }
+    if (favorites.isEmpty()) {
+        Text(stringResource(R.string.widget_house_no_favorites), fontSize = 10.sp, color = LumenColors.Muted)
+        return
+    }
+    LazyVerticalGrid(columns = GridCells.Fixed(3), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        gridItems(favorites, key = { it.id }) { e ->
+            EntityTile(entity = e, favorite = false, busy = house.busy == e.id, onClick = { vm.runEntity(e) }, onLongClick = null)
+        }
+    }
 }
 
 @Composable

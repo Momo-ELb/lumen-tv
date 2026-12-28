@@ -60,7 +60,7 @@ class KidsModePinSpec {
         runBlocking { settings.update { AppSettings() } }
         vm = ownedViewModel(store) {
             MainViewModel(app, settings, InputsRepository(app), AppsRepository(app), WallpaperRepository(app), Fixtures.weather, DeviceStatusRepository(app), TvContentRepository(app), NowPlayingRepository(app), IconPackRepository(app), WallpaperColorsRepository(app),
-                FakeGallery.gallery(WallpaperRepository(app)), FakeGallery.pexels(), FakeGallery.servers(), FakeGallery.widgets())
+                FakeGallery.gallery(WallpaperRepository(app)), FakeGallery.pexels(), FakeGallery.servers(), FakeGallery.widgets(), FakeGallery.house(), FakeGallery.devices(app), FakeGallery.timerAlarm(app))
         }
     }
 

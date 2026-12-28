@@ -94,6 +94,8 @@ private val WidgetLabels = mapOf(
     WidgetKind.NETWORK to R.string.widget_network,
     WidgetKind.NOTE to R.string.widget_note,
     WidgetKind.WIFI_QR to R.string.widget_wifi,
+    WidgetKind.HOUSE to R.string.widget_house,
+    WidgetKind.TIMER to R.string.widget_timer,
 )
 
 /** « Modifier l'accueil » : rangées (ordre, disposition, apps, widgets), Dock, taille du contenu, capsule. */

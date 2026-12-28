@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Les appareils du réseau local parlent HTTP : Home Assistant (http://homeassistant.local:8123), WLED, Hyperion,
+  contrôle IP de la TV Bravia, Immich et WebDAV à la maison. Les services Internet de Lumen (Pexels, Open-Meteo,
+  BCE, CoinGecko) sont appelés en HTTPS. Les adresses en HTTP viennent toujours de l'utilisateur.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

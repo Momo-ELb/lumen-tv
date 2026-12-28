@@ -66,6 +66,27 @@ Dernière vérification des versions : 27/12/2026.
   au plus toutes les 30 minutes. L'offre « Demo » demande une clé : pas nécessaire ici.
 - Agendas : Google Agenda donne une « adresse secrète au format iCal » (ICS) ; les adresses `webcal://` sont du HTTPS.
 
+## Veille Android avant la v0.9 (28/12/2026)
+
+- Rien de neuf côté AGP, Compose, Hilt et Media3 depuis la veille v0.8 du même jour.
+- HDMI-CEC : `HdmiControlManager` reste une API système (`@SystemApi`, permission `HDMI_CEC` réservée) : une app ne
+  peut ni allumer ni mettre en veille un appareil. Lumen passe par la TV : basculer sur une entrée réveille l'appareil
+  (« Set Stream Path »), la veille de la TV met les appareils en veille (Bravia Sync).
+- Contrôle IP Sony Bravia (REST JSON-RPC) : `POST http://<tv>/sony/system`, en-tête `X-Auth-PSK`, méthodes
+  `setPowerStatus {status:false}`, `setPowerSavingMode {mode:"pictureOff"}`, `getSystemInformation`. À activer sur la
+  TV (Réseau → Configuration du réseau domestique → Contrôle IP → « Normal et clé pré-partagée »).
+- Home Assistant : API REST avec jeton longue durée (`Authorization: Bearer`), `GET /api/states`,
+  `POST /api/services/<domaine>/<service>` ; les pièces viennent d'un modèle (`POST /api/template`, `area_name()`).
+- WLED : `POST /json/state` `{on, bri, seg:[{col:[[r,g,b]]}]}`. Hyperion NG : JSON-RPC sur HTTP
+  (`POST :8090/json-rpc`, commandes `color` et `clear`, jeton facultatif `Authorization: token …`).
+- Ouverture d'une activité depuis l'arrière-plan (Android 10+) : permise à une app qui a un service lié par le
+  système (service d'accessibilité) ; sur Android 14+, la PendingIntent doit l'autoriser
+  (`setPendingIntentCreatorBackgroundActivityStartMode`). Android 9 (AG9) : pas de limite.
+- Alarmes exactes : `SCHEDULE_EXACT_ALARM` accordée d'office jusqu'à Android 12, à demander ensuite ; sinon
+  `setAndAllowWhileIdle` (quelques minutes près). Le minuteur est exact tant que Lumen est à l'écran.
+- HTTP en clair : les appareils de la maison n'ont pas de HTTPS ; `network_security_config.xml` l'autorise, les
+  services Internet de Lumen restent en HTTPS.
+
 ## Pourquoi Kotlin 2.4 et pas 2.5
 
 Kotlin 2.5.0 est sorti le 02/12/2026, mais Dagger / Hilt 2.61 (dernière version) lit les métadonnées Kotlin

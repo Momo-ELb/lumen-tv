@@ -64,6 +64,22 @@ object KeyNames {
 
     fun isMedia(keyCode: Int): Boolean = keyCode in media
 
+    /** Touches qui restent libres pendant « C'est fini ! » : navigation, chiffres du code, volume, marche / arrêt. */
+    private val freeWhenTimerDone = setOf(
+        KeyEvent.KEYCODE_VOLUME_UP,
+        KeyEvent.KEYCODE_VOLUME_DOWN,
+        KeyEvent.KEYCODE_VOLUME_MUTE,
+        KeyEvent.KEYCODE_DEL,
+        KeyEvent.KEYCODE_POWER,
+        KeyEvent.KEYCODE_TV_POWER,
+        KeyEvent.KEYCODE_SLEEP,
+        KeyEvent.KEYCODE_WAKEUP,
+    )
+
+    /** Minuteur enfant fini : Home, Entrée, Netflix… ramènent sur Lumen au lieu d'ouvrir autre chose. */
+    fun blockedWhenTimerDone(keyCode: Int): Boolean = !isReserved(keyCode) && keyCode !in freeWhenTimerDone &&
+        keyCode !in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 && keyCode !in KeyEvent.KEYCODE_NUMPAD_0..KeyEvent.KEYCODE_NUMPAD_9
+
     /** Touches dont Lumen TV sait reproduire le comportement normal après les avoir interceptées. */
     fun canReproduceDefault(keyCode: Int): Boolean = keyCode == KeyEvent.KEYCODE_HOME ||
         keyCode == KeyEvent.KEYCODE_VOLUME_UP ||

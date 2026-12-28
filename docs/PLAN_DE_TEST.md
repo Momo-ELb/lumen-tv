@@ -282,6 +282,25 @@ connecté) et y lancer une vidéo quelques secondes.
 | B15.7 | Débrancher Internet (garder le réseau local), Actualiser | Widgets « Injoignable » ou anciennes données gardées ; widget Réseau « Pas d'Internet » |
 | B15.8 | Note envoyée depuis le téléphone | Widget Note avec le texte et l'auteur ; OK ouvre « Depuis mon téléphone » |
 
+### B16 — Maison, appareils, minuteur enfant (v0.9)
+
+Prérequis : un Home Assistant de test (conteneur `homeassistant/home-assistant` sur le PC, accessible depuis
+l'émulateur à `http://10.0.2.2:8123`) avec quelques entités de démo (intégration « Demo »).
+
+| ID | Étapes | Attendu |
+|---|---|---|
+| B16.1 | Réglages rapides → Maison → Adresse `http://10.0.2.2:8123`, jeton longue durée tapé depuis le téléphone | Entités par pièce (Favoris, pièces, Sans pièce, Tout) ; sous-titre « Home Assistant · hôte · N entités » |
+| B16.2 | OK sur une lampe, une scène, un volet ; OK sur un capteur | La lampe change dans Home Assistant ; la scène se lance ; le volet s'ouvre / se ferme ; capteur = « lecture seule » |
+| B16.3 | OK sur une serrure (et une porte de garage) | Code parental demandé (créé s'il n'existe pas) avant l'envoi |
+| B16.4 | Appui long sur 3 entités, puis widget Maison sur l'accueil | Favoris marqués ★ ; widget avec leur état ; OK = fenêtre des favoris, OK sur une entité la commande sans quitter l'accueil |
+| B16.5 | Jeton faux, puis adresse fausse | « Jeton refusé » ; « Home Assistant injoignable » / « Rien à cette adresse » |
+| B16.6 | Webhook vers `https://webhook.site/…` (POST avec contenu JSON, puis GET), puis protégé | Requête reçue avec le contenu ; protégé = code demandé ; retirer la protection redemande le code |
+| B16.7 | TV et appareils → Bluetooth (« Autoriser » sur Android 12+) | Appareils appairés de l'émulateur (ou « Aucun appareil appairé »), sans plantage |
+| B16.8 | Ambiance WLED avec un WLED de test (ou l'émulateur WLED) : adresse, luminosité, « Envoyer la couleur » | La bande prend la couleur du fond ; quitter Lumen l'éteint (option active) |
+| B16.9 | Minuteur enfant : 15 min, code créé ; ouvrir une app ; attendre la fin (ou mettre l'horloge de l'émulateur 15 min plus tard) | « C'est fini ! » au-dessus de l'app (Android 10+ : avec le service « Lumen TV – touches » actif) ; Retour ne ferme pas ; apps et entrées bloquées |
+| B16.10 | « Temps en plus » → +5 min → code ; puis « Terminer (code) » | Minuteur relancé 5 min ; puis arrêté, apps de nouveau ouvertes |
+| B16.11 | Widget Minuteur sur l'accueil | Compte à rebours à la seconde ; « C'est fini ! » à la fin ; OK ouvre l'écran Minuteur |
+
 ---
 
 ## 4. Phase C — Sony AG9 (avec Mohamed)
@@ -314,6 +333,13 @@ adb shell dumpsys tv_input | grep -iE "TvInputInfo|hdmi|parent"   # référence 
 | C18 | Album Immich / WebDAV du NAS de la maison sur la AG9 | Photos chargées en moins de 3 s ; noter l'adresse qui marche (réseau local ou HTTPS) |
 | C19 | Écran de veille Android → Lumen TV sur la AG9 (Paramètres → Écran de veille) | Veille Lumen avec la météo animée ; noter si Sony propose bien les écrans de veille tiers |
 | C20 | Widgets sur la AG9 : agenda Google, 6 flux, marchés, Wi-Fi invités | Accueil fluide avec tous les widgets ; QR scanné par un vrai téléphone ; noter le navigateur disponible (ou aucun) |
+| C21 | Contrôle IP de la AG9 : Paramètres → Réseau et Internet → Configuration du réseau domestique → Contrôle IP → Authentification « Normal et clé pré-partagée », clé choisie ; Lumen → TV et appareils → Clé → Tester | « Connectée · KD-…AG9 » ; noter l'adresse qui répond (IP locale ou 127.0.0.1) |
+| C22 | « Mettre en veille (TV + consoles) » et « Éteindre l'écran » | La TV passe en veille et, avec Bravia Sync, la PS5 / Xbox aussi ; écran éteint avec le son, une touche le rallume |
+| C23 | HDMI-CEC : console en veille, « Allumer » dans TV et appareils (ou OK sur sa tuile) | La console se réveille et la TV affiche son entrée |
+| C24 | Bluetooth : télécommande Sony, manette PS5, casque | Appareils listés ; batterie affichée ou non (noter lesquels la donnent) ; sorties audio (haut-parleurs, ARC / eARC) avec la sortie active |
+| C25 | Recopie : installer AirScreen (ou équivalent) | App listée dans « Recopie d'écran » et ouverte par OK ; Google Cast toujours disponible |
+| C26 | Home Assistant de la maison, WLED / Hyperion réels | Commandes en moins d'une seconde ; couleur d'ambiance qui suit le fond ; rendue / éteinte en ouvrant la PS5 |
+| C27 | Minuteur enfant pendant une partie sur la PS5 (entrée HDMI), service d'accessibilité actif | « C'est fini ! » s'affiche par-dessus le jeu ; Home / Input ramènent sur l'écran ; noter si la AG9 (Android 9) l'ouvre aussi sans le service |
 
 ---
 
@@ -357,7 +383,8 @@ adb shell dumpsys tv_input | grep -iE "TvInputInfo|hdmi|parent"   # référence 
 | B13.1 … B13.9 | | | | |
 | B14.1 … B14.15 | | | | |
 | B15.1 … B15.8 | | | | |
-| C1 … C20 | — | — | | |
+| B16.1 … B16.11 | | | | |
+| C1 … C27 | — | — | | |
 
 Conclusion attendue en fin de fichier : liste des bugs corrigés, limites constatées (touches Sony non capturables…),
 version publiée.

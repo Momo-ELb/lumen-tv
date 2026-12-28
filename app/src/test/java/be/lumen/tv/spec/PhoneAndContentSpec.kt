@@ -91,7 +91,7 @@ class PhoneAndContentSpec {
             MainViewModel(
                 app, settings, InputsRepository(app), AppsRepository(app), wallpapers, Fixtures.weather,
                 DeviceStatusRepository(app), TvContentRepository(app), NowPlayingRepository(app), IconPackRepository(app), WallpaperColorsRepository(app),
-                FakeGallery.gallery(wallpapers), FakeGallery.pexels(), FakeGallery.servers(), FakeGallery.widgets(),
+                FakeGallery.gallery(wallpapers), FakeGallery.pexels(), FakeGallery.servers(), FakeGallery.widgets(), FakeGallery.house(), FakeGallery.devices(app), FakeGallery.timerAlarm(app),
             )
         }
         waitFor { vm.apps.value.size == Fixtures.apps.size && vm.settings.value.homeLayout.dock.items.size == 3 }

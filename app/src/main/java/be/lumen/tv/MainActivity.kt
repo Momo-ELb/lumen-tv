@@ -49,6 +49,13 @@ class MainActivity : ComponentActivity() {
         viewModel.onUserInteraction()
         viewModel.dismissScreensaver()
         viewModel.refreshAll()
+        viewModel.setForeground(true)
+    }
+
+    /** Lumen passe derrière (app, entrée HDMI, veille) : l'éclairage d'ambiance s'éteint ou rend la main. */
+    override fun onPause() {
+        viewModel.setForeground(false)
+        super.onPause()
     }
 
     /** Toute touche de la télécommande relance le délai d'atténuation OLED. */
@@ -102,6 +109,7 @@ class MainActivity : ComponentActivity() {
         const val OPEN_REMAP = "remap"
         const val OPEN_SEARCH = "search"
         const val OPEN_PHONE = "phone"
+        const val OPEN_TIMER_DONE = "timer_done"
         const val EXTRA_SHARED_PATH = "be.lumen.tv.SHARED_PATH"
         const val EXTRA_SHARED_VIDEO = "be.lumen.tv.SHARED_VIDEO"
     }

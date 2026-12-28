@@ -74,6 +74,9 @@ class KeyActionRunner(
         }
     }
 
+    /** Ramène Lumen à l'écran (accueil, ou « C'est fini ! » si le minuteur enfant est arrivé à zéro). */
+    fun openHome() = openLumen(MainActivity.OPEN_HOME)
+
     private fun openLumen(target: String) {
         val intent = Intent(context, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)

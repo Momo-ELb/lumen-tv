@@ -19,6 +19,9 @@ import be.lumen.tv.model.ArtFrame
 import be.lumen.tv.model.PhotoServers
 import be.lumen.tv.model.ScreensaverSettings
 import be.lumen.tv.model.WidgetSettings
+import be.lumen.tv.model.AmbientSettings
+import be.lumen.tv.model.HouseSettings
+import be.lumen.tv.model.KidsTimer
 import be.lumen.tv.model.Appearance
 import be.lumen.tv.model.SavedLook
 import be.lumen.tv.model.AppSettings
@@ -79,6 +82,10 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         val ART = stringPreferencesKey("art_frame")
         val SCREENSAVER = stringPreferencesKey("screensaver")
         val WIDGETS = stringPreferencesKey("widgets")
+        val HOUSE = stringPreferencesKey("house")
+        val AMBIENT = stringPreferencesKey("ambient")
+        val BRAVIA_PSK = stringPreferencesKey("bravia_psk")
+        val KIDS_TIMER = stringPreferencesKey("kids_timer")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { fromPrefs(it) }
@@ -174,6 +181,10 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
             art = ArtFrame.fromJson(p[K.ART].json()),
             screensaver = ScreensaverSettings.fromJson(p[K.SCREENSAVER].json()),
             widgets = WidgetSettings.fromJson(p[K.WIDGETS].json()),
+            house = HouseSettings.fromJson(p[K.HOUSE].json()),
+            ambient = AmbientSettings.fromJson(p[K.AMBIENT].json()),
+            braviaPsk = p[K.BRAVIA_PSK] ?: "",
+            kidsTimer = KidsTimer.fromJson(p[K.KIDS_TIMER].json()),
         )
     }
 
@@ -226,6 +237,10 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         p[K.ART] = s.art.toJson().toString()
         p[K.SCREENSAVER] = s.screensaver.toJson().toString()
         p[K.WIDGETS] = s.widgets.toJson().toString()
+        p[K.HOUSE] = s.house.toJson().toString()
+        p[K.AMBIENT] = s.ambient.toJson().toString()
+        p[K.BRAVIA_PSK] = s.braviaPsk
+        p[K.KIDS_TIMER] = s.kidsTimer.toJson().toString()
     }
 
     private fun String?.json(): JSONObject? = this?.let { runCatching { JSONObject(it) }.getOrNull() }

@@ -91,7 +91,7 @@ class WidgetsSpec {
                 app, settings, InputsRepository(app), AppsRepository(app), wallpapers, Fixtures.weather,
                 DeviceStatusRepository(app), TvContentRepository(app), NowPlayingRepository(app), IconPackRepository(app),
                 WallpaperColorsRepository(app), FakeGallery.gallery(wallpapers, http), FakeGallery.pexels(http), FakeGallery.servers(http),
-                WidgetsRepository(http),
+                WidgetsRepository(http), FakeGallery.house(http), FakeGallery.devices(app, http), FakeGallery.timerAlarm(app),
             )
         }
         waitSettings { it.widgets == configured }

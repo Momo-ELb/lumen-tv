@@ -65,6 +65,15 @@ app/src/main/java/be/lumen/tv/
   data/widgets/            WidgetsRepository (agendas, flux, BCE, CoinGecko), IcsParser, FeedParser
   ui/home/WidgetCards      widgets v0.8 de la rangée ; ui/overlays/WidgetDetail (widget en grand)
   ui/widgets/WidgetsScreen réglages des widgets
+  model/House.kt           HouseSettings (Home Assistant, favoris, webhooks), HaEntity (action, à risque),
+                           AmbientSettings (WLED / Hyperion), KidsTimer, BtDevice, AudioOutput
+  data/house/              HouseRepository : Home Assistant (REST), webhooks, éclairage WLED / Hyperion
+  data/device/             TvDevicesRepository : contrôle IP Bravia (veille, écran éteint), Bluetooth, sorties
+                           audio, apps de recopie d'écran
+  family/KidsTimerAlarm    alarme qui rouvre Lumen sur « C'est fini ! » quand une app ou une entrée est à l'écran
+  ui/house/                HouseScreen « Maison » (pièces, entités, webhooks) + libellés des états
+  ui/devices/              DevicesScreen « TV et appareils » (Bravia, HDMI-CEC, Bluetooth, son, recopie, ambiance)
+  ui/timer/                TimerScreen « Minuteur enfant » et TimerDoneOverlay « C'est fini ! »
   ui/home/                 HomeScreen (capsule + rangées), HomeRows (Sources, apps, widgets), Dock, Tiles,
                            ContentRows (Reprendre, rangée d'app, mini-lecteur, note, demande de permission)
   ui/search/               SearchScreen (apps, entrées, réglages de Lumen, contenus ; saisie depuis le téléphone)
@@ -111,7 +120,8 @@ leurs boutons** essayé depuis le même état de départ (`LumenScreenDriver.pre
 
 Outils de test (`src/test/.../support`) : `Fixtures` (10 apps fictives dans le PackageManager, accueil complet, PNG,
 météo et images hors-ligne via `coil-test`), `LumenAppTest` (base Robolectric + Hilt, `@BindValue` de la météo),
-`FakeGallery` / `FakeHttp` / `FakeNetModule` (réseau factice : Pexels, Immich, WebDAV, ICS, RSS, Atom, BCE, CoinGecko),
+`FakeGallery` / `FakeHttp` / `FakeNetModule` (réseau factice : Pexels, Immich, WebDAV, ICS, RSS, Atom, BCE, CoinGecko,
+Home Assistant, webhooks, WLED, Hyperion, contrôle IP Bravia),
 `LumenScreenDriver`, `ownedViewModel` (ViewModel créé à la main mais nettoyé en fin de test), `RealTime`, `HangDump`
 (pile des threads d'un test bloqué, affichée par la CI). Pièges déjà rencontrés :
 - sous Robolectric, `Thread.sleep` et `System.currentTimeMillis` suivent l'horloge simulée : attendre avec `RealTime` ;
@@ -167,6 +177,13 @@ La clé PKCS12 (alias `lumentv`, SHA-1 `C5:59:59:01:2E:6C:92:72:54:F7:0F:43:B0:B
 dans le dépôt. En CI elle vient des secrets ; en local, dans `local.properties` (non commité) :
 `lumen.keystore=/chemin/lumen-tv.p12` et `lumen.keystore.password=…`. Sans clé, Android Studio signe avec sa
 clé debug : l'APK ne s'installe alors pas par-dessus une version signée avec la vraie clé (désinstaller d'abord).
+
+### Contrôle IP de la TV (v0.9)
+
+Sur la AG9 : Paramètres → Réseau et Internet → Configuration du réseau domestique → Contrôle IP →
+Authentification « Normal et clé pré-partagée », puis choisir une clé pré-partagée et la taper dans Lumen →
+TV et appareils. Lumen l'appelle à l'adresse locale de la TV (ou 127.0.0.1). Sans clé : pas de veille ni d'écran
+éteint depuis Lumen (une app ne peut pas mettre la TV en veille autrement).
 
 ### Permissions à accorder sur la TV (v0.5)
 
@@ -387,12 +404,36 @@ ci-dessous regroupent les features retenues.
 - Réseau des dépôts par `data/net/NetModule` (Hilt) : dans les tests Hilt, `support/FakeNetModule` le remplace par le
   faux réseau de `FakeGallery` (aucun test ne sort sur Internet).
 
-### v0.9 — maison, appareils, famille
-- Pilotage HDMI-CEC (allumer / mettre en veille ; `HdmiControlManager` est réservé au système : à tester)
-- Bluetooth et sortie audio, batterie de la télécommande ; recopie d'écran (ouvrir une app réceptrice installée)
-- Éclairage d'ambiance WLED / Hyperion (couleurs du fond Lumen : l'image HDMI n'est pas capturable par une app)
-- Home Assistant (jeton longue durée, pièces, entités, scènes ; PIN pour les commandes à risque) et Webhooks
-- Minuteur enfant : durée fixe, écran « C'est fini ! », temps en plus avec PIN
+### v0.9 (livrée) — maison, appareils, famille
+- Maquettes : canvas Claude Design, ligne « v0.9 — maison, appareils, famille » (Maison, TV et appareils,
+  « C'est fini ! »).
+- **Maison** (`Screen.House`, Réglages rapides, recherche) : Home Assistant par l'API REST (adresse + jeton longue
+  durée, saisis à la télécommande ou depuis le téléphone). Entités utiles (`HaEntity.DOMAINS` : lampes, prises,
+  scènes, scripts, boutons, volets, serrures, climat, capteurs, lecteurs…) groupées par pièce (modèle
+  `area_name()` sur `/api/template`) : Favoris, chaque pièce, Sans pièce, Tout. OK = l'action du domaine
+  (`HaAction` : basculer, lancer, appuyer, ouvrir / fermer, verrouiller / déverrouiller), capteurs en lecture
+  seule ; appui long = favori (12 au plus, widget Maison). Serrures, portes de garage et alarmes (`risky`)
+  demandent le code parental (créé s'il n'existe pas), comme toute commande en mode enfants.
+- **Webhooks** (8 au plus) : nom, adresse, GET ou POST (contenu JSON ou texte, par défaut `{"source":"Lumen TV"}`),
+  protégé par le code parental ; retirer la protection demande le code.
+- **TV et appareils** (`Screen.Devices`) : contrôle IP Bravia (clé pré-partagée, `AppSettings.braviaPsk`) pour la
+  veille de la TV et des consoles (Bravia Sync) et l'écran éteint avec le son ; HDMI-CEC : « Allumer » = basculer
+  sur l'entrée (`HdmiControlManager` est réservé au système) ; Bluetooth : appareils appairés, type, connecté,
+  batterie si Android la donne (méthodes cachées lues par réflexion ; permission « Appareils à proximité » sur 12+) ;
+  sorties audio (et la sortie active sur Android 13+) ; apps de recopie d'écran installées (AirPlay, Miracast…).
+- **Éclairage d'ambiance** (`AmbientSettings`) : WLED (`/json/state`) ou Hyperion (`:8090/json-rpc`, jeton
+  facultatif), couleur vive du fond de Lumen (palette ; lumière chaude pour un fond vidéo, album ou aucun),
+  luminosité 20 à 100 %. Envoyée quand Lumen est à l'écran (`MainActivity.onResume`), éteinte (WLED) ou rendue
+  (Hyperion `clear`) quand Lumen passe derrière. L'image HDMI n'est pas lisible par une app.
+- **Minuteur enfant** (`Screen.Timer`, widget Minuteur) : 15 à 120 min, démarré avec le code parental. À zéro :
+  « C'est fini ! » par-dessus tout (`KidsTimer.finished`, gardé dans les réglages), Retour ne le ferme pas, apps,
+  entrées et contenus bloqués, et avec le remappeur actif les touches Home, Entrée, Netflix… ramènent sur Lumen
+  (`KeyNames.blockedWhenTimerDone`). « Temps en plus » (+5 / +15 / +30) et « Terminer » demandent le code ;
+  « Éteindre la TV » si le contrôle IP est réglé. Quand une app ou une entrée est à l'écran, `KidsTimerAlarm`
+  rouvre Lumen (alarme exacte si permise, `SCHEDULE_EXACT_ALARM`) : Android 9 sans condition, Android 10+ grâce au
+  service d'accessibilité.
+- HTTP en clair autorisé (`res/xml/network_security_config.xml`) pour les appareils de la maison (Home Assistant,
+  WLED, Hyperion, TV, Immich / WebDAV locaux) ; les services Internet de Lumen restent en HTTPS.
 
 ### Hors sélection (à rediscuter)
 - Mode Jeu (interrupteur sans effet aujourd'hui), profils, double appui du remappeur, statistiques d'usage,
