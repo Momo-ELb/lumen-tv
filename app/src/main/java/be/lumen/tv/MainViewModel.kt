@@ -127,6 +127,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -2084,23 +2085,27 @@ class MainViewModel @Inject constructor(
     fun refreshDevices() {
         viewModelScope.launch {
             val apps = _apps.value
-            val state = withContext(Dispatchers.IO) {
-                _devices.value.copy(
-                    bluetooth = runCatching { devicesRepo.bluetoothDevices() }.getOrDefault(emptyList()),
+            val self = getApplication<Application>().packageName
+            val bluetooth = withContext(Dispatchers.IO) { runCatching { devicesRepo.bluetoothDevices() }.getOrDefault(emptyList()) }
+            val outputs = withContext(Dispatchers.IO) { runCatching { devicesRepo.audioOutputs() }.getOrDefault(emptyList()) }
+            val current = withContext(Dispatchers.IO) { runCatching { devicesRepo.currentAudioOutput() }.getOrNull() }
+            // update : le test de la TV peut finir pendant la lecture, son résultat ne doit pas être écrasé.
+            _devices.update {
+                it.copy(
+                    bluetooth = bluetooth,
                     bluetoothAllowed = devicesRepo.bluetoothAllowed(),
-                    outputs = runCatching { devicesRepo.audioOutputs() }.getOrDefault(emptyList()),
-                    currentOutput = runCatching { devicesRepo.currentAudioOutput() }.getOrNull(),
-                    mirroring = TvDevicesRepository.mirroringApps(apps, getApplication<Application>().packageName),
+                    outputs = outputs,
+                    currentOutput = current,
+                    mirroring = TvDevicesRepository.mirroringApps(apps, self),
                 )
             }
-            _devices.value = state
         }
     }
 
     fun editBraviaPsk() = editField(str(R.string.bravia_psk), settings.value.braviaPsk, secret = true, hint = str(R.string.bravia_psk_hint)) { psk ->
         val key = psk.trim()
         update { it.copy(braviaPsk = key) }
-        _devices.value = _devices.value.copy(bravia = BraviaStatus.UNKNOWN, braviaModel = "")
+        _devices.update { it.copy(bravia = BraviaStatus.UNKNOWN, braviaModel = "") }
         if (key.isNotBlank()) testBravia(key)
     }
 
@@ -2109,14 +2114,14 @@ class MainViewModel @Inject constructor(
             toast(str(R.string.bravia_not_set))
             return
         }
-        _devices.value = _devices.value.copy(bravia = BraviaStatus.TESTING)
+        _devices.update { it.copy(bravia = BraviaStatus.TESTING) }
         viewModelScope.launch {
-            _devices.value = try {
-                val model = TvDevicesRepository.modelOf(devicesRepo.bravia(psk, BraviaCommand.SYSTEM_INFO))
-                _devices.value.copy(bravia = BraviaStatus.OK, braviaModel = model)
+            val (status, model) = try {
+                BraviaStatus.OK to TvDevicesRepository.modelOf(devicesRepo.bravia(psk, BraviaCommand.SYSTEM_INFO))
             } catch (e: ServerException) {
-                _devices.value.copy(bravia = if (e.error == ServerError.AUTH) BraviaStatus.AUTH else BraviaStatus.UNREACHABLE, braviaModel = "")
+                (if (e.error == ServerError.AUTH) BraviaStatus.AUTH else BraviaStatus.UNREACHABLE) to ""
             }
+            _devices.update { it.copy(bravia = status, braviaModel = model) }
         }
     }
 

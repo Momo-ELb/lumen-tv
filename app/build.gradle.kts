@@ -158,6 +158,10 @@ dependencies {
     implementation(libs.nanohttpd)
     implementation(libs.okhttp)
     implementation(libs.media3.exoplayer)
+    constraints {
+        // Media3 tire Guava 33.3.1-android : désérialisation qui alloue sans limite (GHSA-xxph-c9ww-hj94), corrigée en 33.7.2.
+        implementation(libs.guava) { because("GHSA-xxph-c9ww-hj94") }
+    }
     implementation(libs.zxing.core)
 
     // Suivi des crashs (actif seulement avec google-services.json)
