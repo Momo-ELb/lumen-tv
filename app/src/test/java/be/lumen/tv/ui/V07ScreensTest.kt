@@ -167,7 +167,8 @@ class V07ScreensTest : LumenAppTest() {
         val clip = videoFile()
         driver.reset(rich)
         openTab(R.string.common_from_phone)()
-        driver.waitFor { driver.shows(driver.string(R.string.deco_received_videos)) }
+        // Titre de section en majuscules : on attend la vignette de la vidéo.
+        driver.waitFor { driver.shows(clip.name) }
         driver.press(clip.name)
         driver.waitFor { vm.settings.value.wallpaper == WallpaperChoice.Video(clip.absolutePath) }
         driver.reset(rich.copy(wallpaper = WallpaperChoice.Video(clip.absolutePath)))
