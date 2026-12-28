@@ -67,11 +67,17 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
     val settings: Flow<AppSettings> = context.dataStore.data.map { fromPrefs(it) }
 
     /**
-     * Modifie les réglages. DataStore exécute la transformation sur le dispatcher de l'appelant : on passe donc sur IO,
-     * pour que la lecture et l'écriture du JSON ne tournent jamais sur le thread principal (et ne dépendent pas de lui).
+     * Une seule voie d'écriture : les modifications partent dans l'ordre où elles sont demandées
+     * (« code parental » puis « mode enfants » restent dans cet ordre).
+     */
+    private val writes = Dispatchers.IO.limitedParallelism(1)
+
+    /**
+     * Modifie les réglages. DataStore exécute la transformation sur le dispatcher de l'appelant : on passe donc sur
+     * [writes], pour que le JSON ne soit jamais lu ou écrit sur le thread principal (et ne dépende pas de lui).
      */
     suspend fun update(block: (AppSettings) -> AppSettings) {
-        withContext(Dispatchers.IO) {
+        withContext(writes) {
             context.dataStore.edit { prefs ->
                 val updated = block(fromPrefs(prefs))
                 write(prefs, updated)

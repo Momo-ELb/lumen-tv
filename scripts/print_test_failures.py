@@ -13,4 +13,9 @@ for report in root.rglob("*.xml"):
         for failure in list(case.findall("failure")) + list(case.findall("error")):
             name = f'{case.get("classname")}.{case.get("name")}'
             print(f"::error::{name}: {failure.get('message', '')[:300]}")
-            print("\n".join((failure.text or "").splitlines()[:25]))
+            lines = (failure.text or "").splitlines()
+            print("\n".join(lines[:25]))
+            # Causes et exceptions supprimées (ex. coroutine qui a échoué pendant le test précédent).
+            for i, line in enumerate(lines[25:], start=25):
+                if line.lstrip().startswith(("Caused by:", "Suppressed:")):
+                    print("\n".join(lines[i:i + 8]))
