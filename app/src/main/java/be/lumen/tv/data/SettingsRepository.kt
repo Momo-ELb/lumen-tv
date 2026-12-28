@@ -1,6 +1,5 @@
 package be.lumen.tv.data
 
-import java.util.concurrent.atomic.AtomicInteger
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -72,23 +71,13 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
      * pour que la lecture et l'écriture du JSON ne tournent jamais sur le thread principal (et ne dépendent pas de lui).
      */
     suspend fun update(block: (AppSettings) -> AppSettings) {
-        writesInFlight.incrementAndGet()
-        try {
-            withContext(Dispatchers.IO) {
-                context.dataStore.edit { prefs ->
-                    val updated = block(fromPrefs(prefs))
-                    write(prefs, updated)
-                }
+        withContext(Dispatchers.IO) {
+            context.dataStore.edit { prefs ->
+                val updated = block(fromPrefs(prefs))
+                write(prefs, updated)
             }
-        } finally {
-            writesInFlight.decrementAndGet()
         }
     }
-
-    private val writesInFlight = AtomicInteger(0)
-
-    /** Une écriture est en cours : les tests attendent la fin avant de remettre l'app dans un état connu. */
-    val isWriting: Boolean get() = writesInFlight.get() > 0
 
     private fun fromPrefs(p: Preferences): AppSettings {
         val defaults = AppSettings()

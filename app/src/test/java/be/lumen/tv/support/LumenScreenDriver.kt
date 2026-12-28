@@ -20,6 +20,7 @@ import be.lumen.tv.model.AppSettings
 import be.lumen.tv.model.TvApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.junit.Assert.assertTrue
 
@@ -43,16 +44,26 @@ class LumenScreenDriver(
     fun reset(state: AppSettings) {
         vm.stopLearning()
         vm.goHome()
-        val marker = "reset-${++resets}"
+        val base = "reset-${++resets}"
         // Surtout pas de runBlocking ici : DataStore exécute la transformation d'un appel en cours sur le
         // dispatcher de son appelant ; si le ViewModel vient d'écrire depuis le thread principal et que ce thread
         // attend, les deux écritures s'attendent l'une l'autre. waitUntil fait tourner le thread principal.
-        // Une écriture lancée par le dernier bouton essayé doit passer avant la nôtre, pas après.
-        compose.waitForIdle()
-        compose.waitUntil(TIMEOUT) { !settingsRepo().isWriting }
-        val write = CoroutineScope(Dispatchers.IO).launch { settingsRepo().update { state.copy(rotationLastDay = marker) } }
-        compose.waitUntil(TIMEOUT) { write.isCompleted && vm.settings.value.rotationLastDay == marker }
-        compose.waitForIdle()
+        // Le dernier bouton essayé a pu lancer une écriture qui arrive après la nôtre : on relit, et on réécrit
+        // tant que l'app ne montre pas exactement l'état demandé.
+        repeat(MAX_WRITES) { attempt ->
+            val marker = "$base-$attempt"
+            var written: AppSettings? = null
+            val write = CoroutineScope(Dispatchers.IO).launch {
+                settingsRepo().update { state.copy(rotationLastDay = marker) }
+                written = settingsRepo().settings.first()
+            }
+            compose.waitUntil(TIMEOUT) { write.isCompleted && vm.settings.value.rotationLastDay == marker }
+            compose.waitForIdle()
+            RealTime.sleep(SETTLE_MS)
+            compose.waitForIdle()
+            if (vm.settings.value == written) return
+        }
+        throw AssertionError("Réglages jamais stables après $MAX_WRITES écritures")
     }
 
     fun waitFor(condition: () -> Boolean) {
@@ -123,5 +134,7 @@ class LumenScreenDriver(
     private companion object {
         const val TIMEOUT = 5_000L
         const val MAX_BUTTONS = 150
+        const val MAX_WRITES = 4
+        const val SETTLE_MS = 30L
     }
 }
