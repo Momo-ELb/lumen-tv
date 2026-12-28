@@ -39,4 +39,13 @@ object TestTags {
     const val PROPOSAL = "phone_proposal"
     const val SHARED = "shared_dialog"
     const val CHANNEL_PICKER = "channel_picker"
+
+    // v0.7 : fonds et écran de veille
+    const val VIDEO_BACKDROP = "video_backdrop"
+    const val ART_FRAME = "art_frame"
+    const val SCREENSAVER = "screensaver"
+    const val WEATHER_ANIMATION = "weather_animation"
+    const val IDLE_CLOCK = "idle_clock"
+    const val FIELD_DIALOG = "field_dialog"
+    const val PEXELS_GRID = "pexels_grid"
 }

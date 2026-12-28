@@ -42,8 +42,8 @@ android {
         applicationId = "be.lumen.tv"
         minSdk = 26          // Android 8.0 — les Bravia 2019 (AG9) sont sous Android 8/9/10
         targetSdk = 36       // exigence Google Play 2026
-        versionCode = 9
-        versionName = "0.6.0"
+        versionCode = 10
+        versionName = "0.7.0"
         testInstrumentationRunner = "be.lumen.tv.HiltTestRunner"
     }
 
@@ -156,6 +156,8 @@ dependencies {
 
     // Envoi de photos depuis le téléphone : petit serveur HTTP local + QR code à l'écran
     implementation(libs.nanohttpd)
+    implementation(libs.okhttp)
+    implementation(libs.media3.exoplayer)
     implementation(libs.zxing.core)
 
     // Suivi des crashs (actif seulement avec google-services.json)

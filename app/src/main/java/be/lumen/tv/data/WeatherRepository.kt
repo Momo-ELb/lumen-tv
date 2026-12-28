@@ -52,6 +52,7 @@ class WeatherRepository internal constructor(private val download: (String) -> S
             labelRes = describe(current.optInt("weather_code", -1)),
             place = place.label,
             fetchedAt = System.currentTimeMillis(),
+            code = current.optInt("weather_code", -1),
         )
     }
 

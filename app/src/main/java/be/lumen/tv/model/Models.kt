@@ -114,19 +114,44 @@ sealed class WallpaperChoice {
     /** Photo envoyée depuis le téléphone (fichier dans filesDir/phone_photos). */
     data class Uploaded(val path: String) : WallpaperChoice()
 
+    /** Photo du web (Pexels), avec le crédit du photographe et la page de la photo. */
+    data class Web(val url: String, override val credit: String = "", val page: String = "") : WallpaperChoice()
+
+    /** Vidéo muette en boucle : fichier reçu (chemin) ou vidéo Pexels (URL), avec son crédit. */
+    data class Video(val uri: String, override val credit: String = "", val page: String = "") : WallpaperChoice()
+
+    /** Album tournant (réglages dans AppSettings.album). */
+    object Album : WallpaperChoice()
+
+    /** Crédit à afficher (plaque du mode Art, mention Pexels). */
+    open val credit: String
+        get() = ""
+
     fun serialize(): String = when (this) {
         None -> "none"
         is BuiltIn -> "builtin:$id"
         is Local -> "local:$uri"
         is Uploaded -> "upload:$path"
+        is Web -> "web:" + JSONObject().put("url", url).put("credit", credit).put("page", page)
+        is Video -> "video:" + JSONObject().put("uri", uri).put("credit", credit).put("page", page)
+        Album -> "album"
     }
 
     companion object {
         fun parse(s: String?): WallpaperChoice = when {
             s == null || s == "none" -> None
+            s == "album" -> Album
             s.startsWith("builtin:") -> BuiltIn(s.removePrefix("builtin:"))
             s.startsWith("local:") -> Local(s.removePrefix("local:"))
             s.startsWith("upload:") -> Uploaded(s.removePrefix("upload:"))
+            s.startsWith("web:") -> runCatching {
+                val o = JSONObject(s.removePrefix("web:"))
+                Web(o.getString("url"), o.optString("credit"), o.optString("page"))
+            }.getOrDefault(None)
+            s.startsWith("video:") -> runCatching {
+                val o = JSONObject(s.removePrefix("video:"))
+                Video(o.getString("uri"), o.optString("credit"), o.optString("page"))
+            }.getOrDefault(None)
             else -> None
         }
     }
@@ -256,6 +281,8 @@ data class Weather(
     @StringRes val labelRes: Int,
     val place: String,
     val fetchedAt: Long,
+    /** Code WMO brut (météo animée de l'écran de veille), -1 si inconnu. */
+    val code: Int = -1,
 )
 
 /** Tous les réglages persistés. */
@@ -294,6 +321,12 @@ data class AppSettings(
     /** Thème, focus, police, surfaces, icônes (v0.6). */
     val appearance: Appearance = Appearance(),
     val savedLooks: List<SavedLook> = emptyList(),
+    /** v0.7 : clé API Pexels (gratuite), album tournant, accès aux serveurs photo, mode Art, écran de veille. */
+    val pexelsKey: String = "",
+    val album: AlbumSettings = AlbumSettings(),
+    val servers: PhotoServers = PhotoServers(),
+    val art: ArtFrame = ArtFrame(),
+    val screensaver: ScreensaverSettings = ScreensaverSettings(),
 ) {
     /** Apps autorisées en mode enfants : celles placées sur l'accueil hors rangées masquées pour les enfants. */
     val kidsAllowedApps: Set<String> get() = homeLayout.allPackages(includeKidsHidden = false)

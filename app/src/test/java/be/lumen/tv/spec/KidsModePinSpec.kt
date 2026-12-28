@@ -16,6 +16,7 @@ import be.lumen.tv.data.content.TvContentRepository
 import be.lumen.tv.data.media.NowPlayingRepository
 import be.lumen.tv.data.WeatherRepository
 import be.lumen.tv.model.AppSettings
+import be.lumen.tv.support.FakeGallery
 import be.lumen.tv.support.Fixtures
 import be.lumen.tv.support.ownedViewModel
 import androidx.lifecycle.ViewModelStore
@@ -58,7 +59,8 @@ class KidsModePinSpec {
         settings = SettingsRepository(app)
         runBlocking { settings.update { AppSettings() } }
         vm = ownedViewModel(store) {
-            MainViewModel(app, settings, InputsRepository(app), AppsRepository(app), WallpaperRepository(app), Fixtures.weather, DeviceStatusRepository(app), TvContentRepository(app), NowPlayingRepository(app), IconPackRepository(app), WallpaperColorsRepository(app))
+            MainViewModel(app, settings, InputsRepository(app), AppsRepository(app), WallpaperRepository(app), Fixtures.weather, DeviceStatusRepository(app), TvContentRepository(app), NowPlayingRepository(app), IconPackRepository(app), WallpaperColorsRepository(app),
+                FakeGallery.gallery(WallpaperRepository(app)), FakeGallery.pexels(), FakeGallery.servers())
         }
     }
 

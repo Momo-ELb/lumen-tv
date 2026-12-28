@@ -42,6 +42,21 @@ Dernière vérification des versions : 27/12/2026.
   (`fonttools varLib.instancer Lexend[wght].ttf wght=700`) : pas d'API de variation à l'exécution ; licences dans
   `app/src/main/assets/licenses/`.
 
+## Veille Android avant la v0.7 (28/12/2026)
+
+- Media3 1.11.1 (stable, sept. 2026) : `media3-exoplayer` seul suffit pour le fond vidéo (`TextureView` recadrée
+  par Compose, piste audio désactivée, `REPEAT_MODE_ALL`) ; pas besoin de `media3-ui`.
+- OkHttp reste en 4.12.0, la version qu'utilise Coil 2.7.0 (une seule copie dans l'APK) ; Dependabot ignore les
+  versions majeures d'OkHttp tant que Coil 2 est utilisé. `HttpURLConnection` refuse la méthode PROPFIND (WebDAV).
+- API Pexels : clé gratuite dans l'en-tête `Authorization`, 200 requêtes / heure et 20 000 / mois (429 au-delà,
+  restant dans `X-Ratelimit-Remaining`). Conditions : lien visible vers Pexels, crédit du photographe, et ne pas
+  « reproduire la fonction principale de Pexels, comme une app de fonds d'écran » : Lumen est un launcher et
+  l'usage reste personnel ; **à valider avec Pexels avant une publication sur Google Play**.
+- Immich : `GET /api/albums`, `GET /api/albums/{id}` (ou `POST /api/search/metadata` quand l'album ne liste pas ses
+  photos), vignettes `/api/assets/{id}/thumbnail?size=preview`, en-tête `x-api-key`.
+- `DreamService` n'est pas un `LifecycleOwner` : `LumenDreamService` fournit lui-même `Lifecycle` et
+  `SavedStateRegistry` à sa `ComposeView`.
+
 ## Pourquoi Kotlin 2.4 et pas 2.5
 
 Kotlin 2.5.0 est sorti le 02/12/2026, mais Dagger / Hilt 2.61 (dernière version) lit les métadonnées Kotlin

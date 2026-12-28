@@ -23,6 +23,27 @@ import be.lumen.tv.data.IconPackRepository
 import be.lumen.tv.data.ImageColors
 import be.lumen.tv.data.WallpaperColorsRepository
 import be.lumen.tv.data.content.TvContentRepository
+import be.lumen.tv.data.LocalFolder
+import be.lumen.tv.data.gallery.GalleryRepository
+import be.lumen.tv.data.gallery.ImmichAlbum
+import be.lumen.tv.data.gallery.PexelsException
+import be.lumen.tv.data.gallery.PexelsPhoto
+import be.lumen.tv.data.gallery.PexelsRepository
+import be.lumen.tv.data.gallery.PexelsVideo
+import be.lumen.tv.data.gallery.PhotoServerRepository
+import be.lumen.tv.data.gallery.ServerException
+import be.lumen.tv.model.AlbumSettings
+import be.lumen.tv.model.AlbumSource
+import be.lumen.tv.model.ArtFrame
+import be.lumen.tv.model.BackdropSource
+import be.lumen.tv.model.GalleryImage
+import be.lumen.tv.model.ImmichConfig
+import be.lumen.tv.model.ScreensaverSettings
+import be.lumen.tv.model.WebDavConfig
+import be.lumen.tv.ui.FieldRequest
+import be.lumen.tv.ui.PexelsKind
+import be.lumen.tv.ui.PexelsUiState
+import be.lumen.tv.ui.ServerBrowseState
 import be.lumen.tv.model.Appearance
 import be.lumen.tv.model.HomeScenario
 import be.lumen.tv.model.SavedLook
@@ -107,6 +128,9 @@ enum class UploadTarget {
     /** Recherche : texte tapé sur le téléphone. */
     SEARCH,
 
+    /** Saisie d'un champ (clé Pexels, serveur photo) : texte tapé sur le téléphone. */
+    FIELD,
+
     /** « Depuis mon téléphone » : photos, vidéos, note sur l'accueil, proposition d'accueil. */
     HUB,
 }
@@ -139,6 +163,9 @@ class MainViewModel @Inject constructor(
     private val nowPlayingRepo: NowPlayingRepository,
     private val iconPacks: IconPackRepository,
     private val colorsRepo: WallpaperColorsRepository,
+    private val gallery: GalleryRepository,
+    private val pexelsRepo: PexelsRepository,
+    private val photoServers: PhotoServerRepository,
 ) : AndroidViewModel(app) {
 
     private fun str(id: Int, vararg args: Any): String = getApplication<Application>().getString(id, *args)
@@ -250,6 +277,34 @@ class MainViewModel @Inject constructor(
 
     private var lastInteraction = SystemClock.elapsedRealtime()
 
+    // ---- v0.7 : fonds (Pexels, vidéo, album, mode Art) et écran de veille -----------------
+
+    private val _albumImages = MutableStateFlow<List<GalleryImage>>(emptyList())
+
+    /** Photos de l'album tournant (fond d'écran « Album » et écran de veille). */
+    val albumImages: StateFlow<List<GalleryImage>> = _albumImages
+    private var albumJob: Job? = null
+
+    private val _screensaver = MutableStateFlow(false)
+
+    /** Veille de Lumen affichée par-dessus l'accueil (délai, ou aperçu depuis Décoration). */
+    val screensaver: StateFlow<Boolean> = _screensaver
+
+    private val _pexels = MutableStateFlow(PexelsUiState())
+    val pexels: StateFlow<PexelsUiState> = _pexels
+    private var pexelsJob: Job? = null
+
+    private val _serverBrowse = MutableStateFlow(ServerBrowseState())
+    val serverBrowse: StateFlow<ServerBrowseState> = _serverBrowse
+    private var serverJob: Job? = null
+
+    private val _field = MutableStateFlow<FieldRequest?>(null)
+    val field: StateFlow<FieldRequest?> = _field
+
+    /** Dernier texte reçu du téléphone pour le champ en cours de saisie. */
+    private val _fieldPhoneText = MutableStateFlow<String?>(null)
+    val fieldPhoneText: StateFlow<String?> = _fieldPhoneText
+
     val builtInWallpapers: List<BuiltInWallpaper> get() = wallpaperRepo.builtIn
 
     init {
@@ -272,6 +327,10 @@ class MainViewModel @Inject constructor(
                 }
             }
         }
+        // Album tournant : relu quand sa source ou l'accès aux serveurs changent.
+        viewModelScope.launch {
+            settings.map { it.album to it.servers }.distinctUntilChanged().collect { reloadAlbum() }
+        }
         // Rotation du fond d'écran au démarrage.
         viewModelScope.launch {
             val s = settingsRepo.settings.first()
@@ -284,6 +343,8 @@ class MainViewModel @Inject constructor(
                 val idleFor = SystemClock.elapsedRealtime() - lastInteraction
                 _idle.value = settings.value.oledProtection && idleFor > IDLE_DIM_MS
                 _resting.value = idleFor > REST_MS
+                val auto = settings.value.screensaver.autoMinutes
+                if (auto > 0 && idleFor > auto * MINUTE_MS && isHome && !hasOverlay) _screensaver.value = true
             }
         }
         // Contenus des apps (Reprendre, rangées) : au démarrage puis à chaque changement du TvProvider.
@@ -326,6 +387,10 @@ class MainViewModel @Inject constructor(
     }
 
     fun back(): Boolean {
+        if (_field.value != null) {
+            closeField()
+            return true
+        }
         if (_proposal.value != null) {
             refuseProposal()
             return true
@@ -371,7 +436,7 @@ class MainViewModel @Inject constructor(
     val hasOverlay: Boolean
         get() = _pin.value != null || _appMenu.value != null || _learning.value != null || _folder.value != null ||
             _picker.value != null || _rename.value != null || _appearance.value != null ||
-            _proposal.value != null || _shared.value != null
+            _proposal.value != null || _shared.value != null || _field.value != null
 
     /** Retour à l'accueil (bouton Home), en fermant les fenêtres superposées. */
     fun goHome() {
@@ -383,7 +448,9 @@ class MainViewModel @Inject constructor(
         _rename.value = null
         _appearance.value = null
         _shared.value = null
+        if (_field.value != null) closeField()
         if (_proposal.value != null) refuseProposal()
+        _screensaver.value = false
         _screen.value = Screen.Home
     }
 
@@ -407,6 +474,7 @@ class MainViewModel @Inject constructor(
         lastInteraction = SystemClock.elapsedRealtime()
         if (_idle.value) _idle.value = false
         if (_resting.value) _resting.value = false
+        if (_screensaver.value) _screensaver.value = false
     }
 
     fun consumeMessage() {
@@ -427,6 +495,7 @@ class MainViewModel @Inject constructor(
         refreshWeather(force = false)
         refreshContent()
         nowPlayingRepo.refresh()
+        reloadAlbum()
     }
 
     /** Bascule sur une entrée HDMI ; une entrée verrouillée demande le code parental. */
@@ -811,7 +880,6 @@ class MainViewModel @Inject constructor(
         }
     }
 
-    fun wallpaperModel(s: AppSettings): Any? = wallpaperRepo.modelFor(s.wallpaper)
     fun localImages(): List<Uri> = wallpaperRepo.localImages()
     fun uploadedPhotos(): List<File> = wallpaperRepo.uploadedPhotos()
 
@@ -1058,7 +1126,7 @@ class MainViewModel @Inject constructor(
 
         override val features: Set<PhoneFeature> = when (target) {
             UploadTarget.WALLPAPER, UploadTarget.TILE -> setOf(PhoneFeature.PHOTOS)
-            UploadTarget.SEARCH -> setOf(PhoneFeature.TEXT)
+            UploadTarget.SEARCH, UploadTarget.FIELD -> setOf(PhoneFeature.TEXT)
             UploadTarget.HUB -> setOf(PhoneFeature.PHOTOS, PhoneFeature.VIDEOS, PhoneFeature.NOTE, PhoneFeature.HOME)
         }
 
@@ -1080,13 +1148,16 @@ class MainViewModel @Inject constructor(
                         _uploadedVersion.value++
                         // Décoration : la première photo reçue devient le fond d'écran.
                         if (target == UploadTarget.WALLPAPER && received == 1) setWallpaper(WallpaperChoice.Uploaded(file.absolutePath))
+                        if (settings.value.album.source == AlbumSource.PHONE_PHOTOS) reloadAlbum()
                     }
                 }
             }
         }
 
         override fun onText(text: String) {
-            viewModelScope.launch { _searchQuery.value = text }
+            viewModelScope.launch {
+                if (target == UploadTarget.FIELD) _fieldPhoneText.value = text else _searchQuery.value = text
+            }
         }
 
         override fun onNote(text: String, author: String, hours: Int) {
@@ -1312,11 +1383,252 @@ class MainViewModel @Inject constructor(
     fun deleteVideo(file: File) {
         viewModelScope.launch(Dispatchers.IO) {
             if (wallpaperRepo.deleteVideo(file)) {
+                if (settings.value.wallpaper == WallpaperChoice.Video(file.absolutePath)) {
+                    settingsRepo.update { it.copy(wallpaper = AppSettings().wallpaper) }
+                }
                 _videosVersion.value++
                 toast(str(R.string.toast_video_deleted))
             }
         }
     }
+
+    // ---- Fonds v0.7 : source affichée, album, Pexels, serveurs, mode Art, veille ---------
+
+    /** Ce que l'accueil et l'aperçu affichent en fond. */
+    fun backdropSource(s: AppSettings, album: List<GalleryImage>): BackdropSource = gallery.wallpaperSource(s, album)
+
+    /** Ce que montre la veille de Lumen (et le DreamService). */
+    fun screensaverSource(s: AppSettings, album: List<GalleryImage>): BackdropSource = gallery.screensaverSource(s, album)
+
+    fun reloadAlbum() {
+        albumJob?.cancel()
+        albumJob = viewModelScope.launch {
+            val s = settings.value
+            _albumImages.value = gallery.albumImages(s.album, s.servers)
+        }
+    }
+
+    fun setAlbum(album: AlbumSettings) = update { it.copy(album = album) }
+
+    fun useAlbumAsWallpaper() {
+        setWallpaper(WallpaperChoice.Album)
+        if (_albumImages.value.isEmpty()) toast(str(R.string.toast_album_empty))
+    }
+
+    fun localFolders(): List<LocalFolder> = wallpaperRepo.localFolders()
+
+    fun setVideoWallpaper(file: File) = setWallpaper(WallpaperChoice.Video(file.absolutePath))
+
+    fun setArt(art: ArtFrame) = update { it.copy(art = art) }
+
+    fun setScreensaver(saver: ScreensaverSettings) = update { it.copy(screensaver = saver) }
+
+    fun startScreensaver() {
+        _screensaver.value = true
+    }
+
+    /** Une touche pendant la veille : elle se ferme (la touche n'agit pas sur l'accueil). */
+    fun dismissScreensaver() {
+        lastInteraction = SystemClock.elapsedRealtime()
+        _screensaver.value = false
+        _idle.value = false
+    }
+
+    fun openDreamSettings() {
+        val intent = Intent(Settings.ACTION_DREAM_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { getApplication<Application>().startActivity(intent) }
+            .onFailure { toast(str(R.string.toast_dream_settings_unavailable)) }
+    }
+
+    // Saisie d'un champ (télécommande ou téléphone)
+
+    fun editField(title: String, value: String, secret: Boolean = false, hint: String = "", onSave: (String) -> Unit) {
+        _fieldPhoneText.value = null
+        _field.value = FieldRequest(title, value, secret, hint, onSave)
+    }
+
+    fun saveField(value: String) {
+        val request = _field.value ?: return
+        closeField()
+        request.onSave(value.trim())
+    }
+
+    fun closeField() {
+        _field.value = null
+        _fieldPhoneText.value = null
+        if (uploadTarget == UploadTarget.FIELD) stopUploadServer()
+    }
+
+    // Pexels
+
+    fun setPexelsKey(key: String) {
+        update { it.copy(pexelsKey = key.trim()) }
+        viewModelScope.launch {
+            settingsRepo.settings.first { it.pexelsKey == key.trim() }
+            if (key.isNotBlank()) pexelsSearch()
+        }
+    }
+
+    fun editPexelsKey() = editField(
+        title = str(R.string.pexels_key_title),
+        value = settings.value.pexelsKey,
+        secret = true,
+        hint = str(R.string.pexels_key_hint),
+        onSave = ::setPexelsKey,
+    )
+
+    /** Nouvelle recherche (réinitialise les résultats) ; sans clé, rien n'est demandé à Pexels. */
+    fun pexelsSearch(
+        query: String = _pexels.value.query,
+        color: String? = _pexels.value.color,
+        kind: PexelsKind = _pexels.value.kind,
+    ) {
+        pexelsJob?.cancel()
+        _pexels.value = _pexels.value.copy(
+            query = query.take(MAX_QUERY),
+            color = color,
+            kind = kind,
+            photos = emptyList(),
+            videos = emptyList(),
+            page = 0,
+            hasMore = false,
+            loading = false,
+            error = null,
+        )
+        if (settings.value.pexelsKey.isNotBlank()) loadPexels(1)
+    }
+
+    fun editPexelsQuery() = editField(
+        title = str(R.string.pexels_search_title),
+        value = _pexels.value.query,
+        onSave = { pexelsSearch(query = it) },
+    )
+
+    fun pexelsMore() {
+        val st = _pexels.value
+        if (st.loading || !st.hasMore) return
+        loadPexels(st.page + 1)
+    }
+
+    private fun loadPexels(page: Int) {
+        val key = settings.value.pexelsKey
+        val st = _pexels.value
+        _pexels.value = st.copy(loading = true, error = null)
+        pexelsJob = viewModelScope.launch {
+            try {
+                if (st.kind == PexelsKind.PHOTOS) {
+                    val result = pexelsRepo.photos(key, st.query, st.color, page)
+                    val now = _pexels.value
+                    _pexels.value = now.copy(
+                        photos = if (page == 1) result.items else now.photos + result.items,
+                        page = page,
+                        hasMore = result.hasMore,
+                        remaining = result.remaining ?: now.remaining,
+                        loading = false,
+                    )
+                } else {
+                    val result = pexelsRepo.videos(key, st.query, page)
+                    val now = _pexels.value
+                    _pexels.value = now.copy(
+                        videos = if (page == 1) result.items else now.videos + result.items,
+                        page = page,
+                        hasMore = result.hasMore,
+                        remaining = result.remaining ?: now.remaining,
+                        loading = false,
+                    )
+                }
+            } catch (e: PexelsException) {
+                _pexels.value = _pexels.value.copy(loading = false, error = e.error)
+            }
+        }
+    }
+
+    fun setPexelsPhoto(photo: PexelsPhoto) =
+        setWallpaper(WallpaperChoice.Web(photo.full, pexelsCredit(photo.photographer), photo.page))
+
+    /** Une vidéo Pexels devient le fond : téléchargée d'abord (lecture hors-ligne, pas de flux répété). */
+    fun setPexelsVideo(video: PexelsVideo) {
+        if (_pexels.value.downloading != null) return
+        _pexels.value = _pexels.value.copy(downloading = 0f)
+        viewModelScope.launch {
+            try {
+                val file = pexelsRepo.downloadVideo(video, wallpaperRepo.webVideosDir) { p ->
+                    _pexels.value = _pexels.value.copy(downloading = p)
+                }
+                setWallpaper(WallpaperChoice.Video(file.absolutePath, pexelsCredit(video.author), video.page))
+                withContext(Dispatchers.IO) { wallpaperRepo.cleanupWebVideos(file.absolutePath) }
+                toast(str(R.string.toast_video_wallpaper))
+            } catch (e: PexelsException) {
+                Log.w(TAG, "Pexels video download failed", e)
+                toast(str(R.string.toast_pexels_download_failed))
+            } finally {
+                _pexels.value = _pexels.value.copy(downloading = null)
+            }
+        }
+    }
+
+    private fun pexelsCredit(name: String) = if (name.isBlank()) PEXELS else "$name · $PEXELS"
+
+    // Serveurs photo (Immich, WebDAV)
+
+    fun setImmich(config: ImmichConfig) {
+        update { it.copy(servers = it.servers.copy(immich = config)) }
+        if (config.configured) loadImmichAlbums(config)
+    }
+
+    fun setWebDav(config: WebDavConfig) {
+        update { it.copy(servers = it.servers.copy(webdav = config)) }
+        if (config.configured) davOpen("", config)
+    }
+
+    fun editImmichUrl() = editField(str(R.string.immich_url), settings.value.servers.immich.url, hint = str(R.string.immich_url_hint)) {
+        setImmich(settings.value.servers.immich.copy(url = it))
+    }
+
+    fun editImmichKey() = editField(str(R.string.immich_key), settings.value.servers.immich.apiKey, secret = true, hint = str(R.string.immich_key_hint)) {
+        setImmich(settings.value.servers.immich.copy(apiKey = it))
+    }
+
+    fun editDavUrl() = editField(str(R.string.dav_url), settings.value.servers.webdav.url, hint = str(R.string.dav_url_hint)) {
+        setWebDav(settings.value.servers.webdav.copy(url = it))
+    }
+
+    fun editDavUser() = editField(str(R.string.dav_user), settings.value.servers.webdav.user) {
+        setWebDav(settings.value.servers.webdav.copy(user = it))
+    }
+
+    fun editDavPassword() = editField(str(R.string.dav_password), settings.value.servers.webdav.password, secret = true) {
+        setWebDav(settings.value.servers.webdav.copy(password = it))
+    }
+
+    fun loadImmichAlbums(config: ImmichConfig = settings.value.servers.immich) {
+        browse { _serverBrowse.value.copy(immichAlbums = photoServers.immichAlbums(config), dav = null) }
+    }
+
+    fun davOpen(path: String, config: WebDavConfig = settings.value.servers.webdav) {
+        browse { _serverBrowse.value.copy(dav = photoServers.davList(config, path), immichAlbums = emptyList()) }
+    }
+
+    private fun browse(block: suspend () -> ServerBrowseState) {
+        serverJob?.cancel()
+        _serverBrowse.value = _serverBrowse.value.copy(loading = true, error = null)
+        serverJob = viewModelScope.launch {
+            _serverBrowse.value = try {
+                block().copy(loading = false, error = null)
+            } catch (e: ServerException) {
+                _serverBrowse.value.copy(loading = false, error = e.error)
+            }
+        }
+    }
+
+    fun chooseImmichAlbum(album: ImmichAlbum) =
+        setAlbum(settings.value.album.copy(source = AlbumSource.IMMICH, folder = album.id, folderLabel = album.name))
+
+    fun chooseDavFolder(path: String) =
+        setAlbum(settings.value.album.copy(source = AlbumSource.WEBDAV, folder = path, folderLabel = path.substringAfterLast('/')))
+
+    fun chooseTvFolder(folder: LocalFolder) =
+        setAlbum(settings.value.album.copy(source = AlbumSource.TV_FOLDER, folder = folder.id, folderLabel = folder.name))
 
     // ---- Apparence, looks et scénarios (v0.6) ---------------------------------------------
 
@@ -1388,5 +1700,7 @@ class MainViewModel @Inject constructor(
         const val REST_MS = 30 * 1000L
         const val WEATHER_REFRESH_MS = 30 * 60 * 1000L
         const val SERVER_SOCKET_TIMEOUT_MS = 30_000
+        const val MINUTE_MS = 60_000L
+        const val PEXELS = "Pexels"
     }
 }

@@ -27,11 +27,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -44,10 +42,7 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import be.lumen.tv.model.FocusEffect
-import be.lumen.tv.model.SurfaceStyle
 import be.lumen.tv.ui.theme.LumenColors
-import android.os.Build
-import coil.compose.AsyncImage
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
@@ -293,35 +288,6 @@ fun HintBar(vararg hints: Pair<String, String>, trailing: String? = null) {
         if (trailing != null) {
             Text(trailing, fontSize = 9.sp, color = LumenColors.Light)
         }
-    }
-}
-
-/** Fond d'écran plein écran + voile sombre (lisibilité, OLED). */
-@Composable
-fun Backdrop(model: Any?, dimPercent: Int, blur: Boolean, modifier: Modifier = Modifier) {
-    // Surfaces en verre : fond légèrement flouté (RenderEffect, Android 12+ ; sans effet sur la AG9).
-    val glass = LumenColors.surfaces == SurfaceStyle.GLASS && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-    val radius = when {
-        blur -> 10.dp
-        glass -> 6.dp
-        else -> 0.dp
-    }
-    Box(modifier.fillMaxSize().background(Color.Black)) {
-        if (model != null) {
-            AsyncImage(
-                model = model,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .then(if (radius > 0.dp) Modifier.blur(radius) else Modifier),
-            )
-        }
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(Color.Black.copy(alpha = (dimPercent / 100f).coerceIn(0f, 1f))),
-        )
     }
 }
 

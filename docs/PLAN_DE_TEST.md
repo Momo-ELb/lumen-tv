@@ -249,6 +249,26 @@ connecté) et y lancer une vidéo quelques secondes.
 | B13.8 | Scénarios Zen, Cinéma, Mosaïque, Bureau puis Par défaut | Présentation changée ; aucune rangée ni app perdue au retour |
 | B13.9 | Enregistrer un look, changer de thème, réappliquer le look ; appui long → renommer, supprimer | Le look revient à l'identique |
 
+### B14 — Fonds et écran de veille (v0.7)
+
+| ID | Étapes | Attendu |
+|---|---|---|
+| B14.1 | Décoration → Pexels sans clé | Carte « Clé API Pexels » ; « Saisir la clé » ouvre la saisie avec QR |
+| B14.2 | Saisir la clé (clavier de la TV, puis depuis le téléphone : QR → onglet Taper → coller) | La clé reçue s'écrit dans le champ ; Enregistrer → la sélection du moment s'affiche, quota restant en bas |
+| B14.3 | Thèmes, pastilles de couleur, Modifier la recherche, Afficher plus | Résultats changés ; nom du photographe sur chaque vignette ; « Photos et vidéos fournies par Pexels » visible |
+| B14.4 | OK sur une photo, puis Vidéos → OK sur une vidéo | La photo devient le fond ; la vidéo est téléchargée (avancement en %), puis tourne muette en boucle sur l'accueil |
+| B14.5 | Clé fausse | Message « Pexels refuse la clé » + Réessayer |
+| B14.6 | Depuis mon téléphone : envoyer une vidéo, puis dans Décoration → Depuis mon téléphone → Vidéos reçues → OK | Fond animé muet ; appui long = supprimée (le fond revient au défaut) |
+| B14.7 | Album : Mon téléphone (≥ 2 photos), 1 min, Aléatoire, « Utiliser l'album comme fond » | Les photos défilent en fondu toutes les minutes, jamais deux fois la même d'affilée |
+| B14.8 | Album : Dossier de la TV (clé USB avec photos) | Liste des dossiers avec leur nombre de photos ; choisir un dossier → album |
+| B14.9 | Album : Immich (adresse + clé d'API) → Afficher mes albums → choisir | Photos de l'album (vidéos ignorées) ; clé fausse → « Le serveur refuse les identifiants » |
+| B14.10 | Album : WebDAV (Nextcloud ou NAS) → Parcourir → sous-dossier → Utiliser ce dossier | Photos du dossier ; Dossier parent remonte ; mauvais mot de passe → message d'erreur |
+| B14.11 | Encadrement : Chêne, passe-partout 8 %, Crème, Plaque, Sur le fond | Cadre et passe-partout autour de la photo, plaque « titre · auteur » dessous (catalogue, Pexels) |
+| B14.12 | Veille : Aperçu, puis n'importe quelle touche | Veille plein écran (horloge, météo animée selon le temps réel) ; la touche la ferme sans ouvrir de tuile |
+| B14.13 | Veille auto 5 min, ne plus toucher la télécommande sur l'accueil | La veille de Lumen démarre après 5 min |
+| B14.14 | Horloge au repos + Protection OLED, attendre 2 min | Grande horloge sur l'accueil atténué, avec pixel shift |
+| B14.15 | Paramètres Android → Écran de veille → Lumen TV, puis « Démarrer maintenant » | Même veille que dans Lumen (source, cadre, horloge, météo) |
+
 ---
 
 ## 4. Phase C — Sony AG9 (avec Mohamed)
@@ -277,6 +297,9 @@ adb shell dumpsys tv_input | grep -iE "TvInputInfo|hdmi|parent"   # référence 
 | C14 | Accès aux notifications sur la AG9 : réglage Android présent ? Sinon commande `cmd notification allow_listener` | Mini-lecteur visible avec la musique ; noter le chemin du réglage dans `CLAUDE.md` |
 | C15 | Envoi d'une vidéo du vrai téléphone (MP4 et MOV d'iPhone) | Lecture plein écran fluide ; noter les formats qui ne passent pas |
 | C16 | Apparence sur la dalle OLED : thèmes, Verre (sans flou attendu), polices, Zen | Lisible à 3 m ; pas de saccade en changeant de thème ; noter la police préférée |
+| C17 | Fond vidéo Pexels 1080p et vidéo du téléphone sur la AG9 | Lecture fluide, pas de son, pause quand une app ou une entrée HDMI est ouverte ; `dumpsys meminfo` < 250 Mo |
+| C18 | Album Immich / WebDAV du NAS de la maison sur la AG9 | Photos chargées en moins de 3 s ; noter l'adresse qui marche (réseau local ou HTTPS) |
+| C19 | Écran de veille Android → Lumen TV sur la AG9 (Paramètres → Écran de veille) | Veille Lumen avec la météo animée ; noter si Sony propose bien les écrans de veille tiers |
 
 ---
 
@@ -316,7 +339,10 @@ adb shell dumpsys tv_input | grep -iE "TvInputInfo|hdmi|parent"   # référence 
 | B9.1 … B9.4 | | | | |
 | B10.1 … B10.3 | | | | |
 | B11.1 … B11.14 | | | | |
-| C1 … C12 | — | — | | |
+| B12.1 … B12.12 | | | | |
+| B13.1 … B13.9 | | | | |
+| B14.1 … B14.15 | | | | |
+| C1 … C19 | — | — | | |
 
 Conclusion attendue en fin de fichier : liste des bugs corrigés, limites constatées (touches Sony non capturables…),
 version publiée.

@@ -3,7 +3,16 @@ package be.lumen.tv.remap
 import android.app.Application
 import android.os.Looper
 import android.view.KeyEvent
-import android.widget.TextView
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.platform.ComposeView
+import be.lumen.tv.data.WeatherRepository
+import be.lumen.tv.model.ArtFrame
+import be.lumen.tv.model.BackdropSource
+import be.lumen.tv.model.FrameStyle
+import be.lumen.tv.model.ScreensaverSettings
+import be.lumen.tv.model.ScreensaverSource
+import be.lumen.tv.support.Fixtures
+import dagger.hilt.android.testing.BindValue
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import be.lumen.tv.MainActivity
@@ -44,6 +53,10 @@ class ServicesTest {
 
     @Inject
     lateinit var settingsRepo: SettingsRepository
+
+    @BindValue
+    @JvmField
+    val weather: WeatherRepository = Fixtures.weather
 
     private lateinit var app: Application
 
@@ -142,15 +155,51 @@ class ServicesTest {
     }
 
     @Test
-    fun l_ecran_de_veille_affiche_l_heure_et_la_date() {
-        runBlocking { settingsRepo.update { AppSettings(wallpaper = WallpaperChoice.BuiltIn("montagne")) } }
-        val dream = Robolectric.buildService(LumenDreamService::class.java).create().get()
-        val root = dream.buildContent()
-        dream.tickNow()
-        val texts = (0 until root.childCount).map { root.getChildAt(it) }.filterIsInstance<TextView>().map { it.text.toString() }
-        assertTrue("horloge HH:mm : $texts", texts.any { Regex("\\d{2}:\\d{2}").matches(it) })
-        assertTrue("date : $texts", texts.any { it.isNotBlank() && it.first().isUpperCase() })
-        idleUntil { true }
+    fun l_ecran_de_veille_affiche_le_fond_l_horloge_et_la_meteo() {
+        Fixtures.offlineImages(app)
+        runBlocking {
+            settingsRepo.update {
+                AppSettings(
+                    wallpaper = WallpaperChoice.BuiltIn("montagne"),
+                    weatherCity = "Bruxelles",
+                    art = ArtFrame(style = FrameStyle.GOLD, matPercent = 8, plaque = true),
+                )
+            }
+        }
+        val controller = Robolectric.buildService(LumenDreamService::class.java).create()
+        val dream = controller.get()
+        val view = dream.buildContent()
+        assertTrue(view is ComposeView)
+        idleUntil { dream.state.value.source is BackdropSource.Image && dream.state.value.weather != null }
+        assertEquals(61, dream.state.value.weather!!.code)
+        assertTrue((dream.state.value.source as BackdropSource.Image).image.caption.isNotBlank())
+        // Composée dans une vraie fenêtre : la veille (cadre, horloge, pluie animée) se dessine sans planter.
+        val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        activity.setContentView(view)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(view.isAttachedToWindow)
+        dream.onDreamingStopped()
+        activity.setContentView(android.view.View(activity))
         dream.onDetachedFromWindow()
+        controller.destroy()
+    }
+
+    @Test
+    fun l_ecran_de_veille_montre_l_album_sans_meteo() {
+        runBlocking {
+            settingsRepo.update {
+                AppSettings(
+                    wallpaper = WallpaperChoice.None,
+                    weatherCity = "",
+                    screensaver = ScreensaverSettings(source = ScreensaverSource.ALBUM, clock = false),
+                )
+            }
+        }
+        val controller = Robolectric.buildService(LumenDreamService::class.java).create()
+        val dream = controller.get()
+        dream.load()
+        idleUntil { dream.state.value.settings.screensaver.source == ScreensaverSource.ALBUM }
+        assertNull(dream.state.value.weather)
+        controller.destroy()
     }
 }

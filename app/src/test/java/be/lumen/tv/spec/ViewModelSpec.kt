@@ -23,6 +23,7 @@ import be.lumen.tv.model.KeyAction
 import be.lumen.tv.model.WallpaperChoice
 import be.lumen.tv.model.WallpaperRotation
 import be.lumen.tv.remap.KeyRemapBridge
+import be.lumen.tv.support.FakeGallery
 import be.lumen.tv.support.Fixtures
 import be.lumen.tv.support.RealTime
 import be.lumen.tv.support.ownedViewModel
@@ -78,7 +79,8 @@ class ViewModelSpec {
     private fun newViewModel(): MainViewModel {
         store.clear()
         return ownedViewModel(store) {
-            MainViewModel(app, settings, InputsRepository(app), AppsRepository(app), wallpapers, Fixtures.weather, DeviceStatusRepository(app), TvContentRepository(app), NowPlayingRepository(app), IconPackRepository(app), WallpaperColorsRepository(app))
+            MainViewModel(app, settings, InputsRepository(app), AppsRepository(app), wallpapers, Fixtures.weather, DeviceStatusRepository(app), TvContentRepository(app), NowPlayingRepository(app), IconPackRepository(app), WallpaperColorsRepository(app),
+                FakeGallery.gallery(wallpapers), FakeGallery.pexels(), FakeGallery.servers())
         }
     }
 

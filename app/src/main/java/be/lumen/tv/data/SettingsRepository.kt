@@ -13,7 +13,11 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import be.lumen.tv.model.AlbumSettings
 import be.lumen.tv.model.AppCustom
+import be.lumen.tv.model.ArtFrame
+import be.lumen.tv.model.PhotoServers
+import be.lumen.tv.model.ScreensaverSettings
 import be.lumen.tv.model.Appearance
 import be.lumen.tv.model.SavedLook
 import be.lumen.tv.model.AppSettings
@@ -68,6 +72,11 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         val HOME_NOTE = stringPreferencesKey("home_note")
         val APPEARANCE = stringPreferencesKey("appearance")
         val SAVED_LOOKS = stringPreferencesKey("saved_looks")
+        val PEXELS_KEY = stringPreferencesKey("pexels_key")
+        val ALBUM = stringPreferencesKey("album")
+        val PHOTO_SERVERS = stringPreferencesKey("photo_servers")
+        val ART = stringPreferencesKey("art_frame")
+        val SCREENSAVER = stringPreferencesKey("screensaver")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { fromPrefs(it) }
@@ -157,6 +166,11 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
             homeNote = p[K.HOME_NOTE]?.let { runCatching { HomeNote.fromJson(JSONObject(it)) }.getOrNull() },
             appearance = p[K.APPEARANCE]?.let { runCatching { Appearance.fromJson(JSONObject(it)) }.getOrNull() } ?: Appearance(),
             savedLooks = SavedLook.listFromJson(p[K.SAVED_LOOKS]),
+            pexelsKey = p[K.PEXELS_KEY] ?: "",
+            album = AlbumSettings.fromJson(p[K.ALBUM].json()),
+            servers = PhotoServers.fromJson(p[K.PHOTO_SERVERS].json()),
+            art = ArtFrame.fromJson(p[K.ART].json()),
+            screensaver = ScreensaverSettings.fromJson(p[K.SCREENSAVER].json()),
         )
     }
 
@@ -203,7 +217,14 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         if (note == null) p.remove(K.HOME_NOTE) else p[K.HOME_NOTE] = note.toJson().toString()
         p[K.APPEARANCE] = s.appearance.toJson().toString()
         p[K.SAVED_LOOKS] = SavedLook.listToJson(s.savedLooks)
+        p[K.PEXELS_KEY] = s.pexelsKey
+        p[K.ALBUM] = s.album.toJson().toString()
+        p[K.PHOTO_SERVERS] = s.servers.toJson().toString()
+        p[K.ART] = s.art.toJson().toString()
+        p[K.SCREENSAVER] = s.screensaver.toJson().toString()
     }
+
+    private fun String?.json(): JSONObject? = this?.let { runCatching { JSONObject(it) }.getOrNull() }
 
     private fun String?.toLineSet(): Set<String> = this?.split('\n')?.filter { it.isNotBlank() }?.toSet() ?: emptySet()
 }

@@ -50,6 +50,15 @@ class MainActivity : ComponentActivity() {
         viewModel.refreshAll()
     }
 
+    /** Veille de Lumen affichée : la première touche la ferme, sans agir sur l'accueil. */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (viewModel.screensaver.value) {
+            if (event.action == KeyEvent.ACTION_DOWN) viewModel.dismissScreensaver()
+            return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
     /** Toute touche de la télécommande relance le délai d'atténuation OLED. */
     override fun onUserInteraction() {
         super.onUserInteraction()

@@ -33,6 +33,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -59,7 +60,7 @@ import be.lumen.tv.MainViewModel
 import be.lumen.tv.UploadState
 import be.lumen.tv.model.WallpaperChoice
 import be.lumen.tv.model.WallpaperRotation
-import be.lumen.tv.ui.components.Backdrop
+import be.lumen.tv.ui.components.WallpaperBackdrop
 import be.lumen.tv.ui.components.FocusSurface
 import be.lumen.tv.ui.components.HintBar
 import be.lumen.tv.ui.components.PillButton
@@ -77,8 +78,12 @@ import java.io.File
 
 private enum class DecoTab(@StringRes val labelRes: Int) {
     SELECTION(R.string.deco_tab_selection),
+    PEXELS(R.string.deco_tab_pexels),
     PHONE(R.string.common_from_phone),
     LOCAL(R.string.common_on_tv),
+    ALBUM(R.string.deco_tab_album),
+    FRAME(R.string.deco_tab_frame),
+    SCREENSAVER(R.string.deco_tab_screensaver),
     NONE(R.string.deco_tab_none),
 }
 
@@ -103,6 +108,11 @@ fun DecorationScreen(vm: MainViewModel, onBack: () -> Unit) {
     LaunchedEffect(uploadedVersion, tab) {
         if (tab == DecoTab.PHONE) uploadedPhotos = withContext(Dispatchers.IO) { vm.uploadedPhotos() }
     }
+    val videosVersion by vm.videosVersion.collectAsState()
+    var videos by remember { mutableStateOf<List<File>>(emptyList()) }
+    LaunchedEffect(videosVersion, tab) {
+        if (tab == DecoTab.PHONE || tab == DecoTab.SCREENSAVER) videos = withContext(Dispatchers.IO) { vm.videos() }
+    }
 
     // Images locales : permission de lecture puis MediaStore.
     val permission = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_IMAGES else Manifest.permission.READ_EXTERNAL_STORAGE
@@ -113,6 +123,7 @@ fun DecorationScreen(vm: MainViewModel, onBack: () -> Unit) {
     var localImages by remember { mutableStateOf<List<Uri>>(emptyList()) }
     LaunchedEffect(hasPermission, tab) {
         if (hasPermission && tab == DecoTab.LOCAL) localImages = withContext(Dispatchers.IO) { vm.localImages() }
+        if (hasPermission && tab == DecoTab.ALBUM) vm.reloadAlbum()
     }
 
     Column(
@@ -131,8 +142,8 @@ fun DecorationScreen(vm: MainViewModel, onBack: () -> Unit) {
 
         Spacer(Modifier.height(14.dp))
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            DecoTab.values().forEach { t ->
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            DecoTab.entries.forEach { t ->
                 PillButton(text = stringResource(t.labelRes), selected = tab == t, onClick = { tab = t })
             }
         }
@@ -144,12 +155,17 @@ fun DecorationScreen(vm: MainViewModel, onBack: () -> Unit) {
             Box(Modifier.weight(1f).fillMaxHeight()) {
                 when (tab) {
                     DecoTab.SELECTION -> SelectionTab(vm, settings.wallpaper)
+                    DecoTab.PEXELS -> PexelsTab(vm, settings)
                     DecoTab.PHONE -> PhoneTab(
                         vm = vm,
                         state = upload,
                         photos = uploadedPhotos,
+                        videos = videos,
                         current = settings.wallpaper,
                     )
+                    DecoTab.ALBUM -> AlbumTab(vm, settings, hasPermission) { permissionLauncher.launch(permission) }
+                    DecoTab.FRAME -> FrameTab(vm, settings.art)
+                    DecoTab.SCREENSAVER -> ScreensaverTab(vm, settings.screensaver, videos)
                     DecoTab.LOCAL -> LocalTab(
                         vm = vm,
                         hasPermission = hasPermission,
@@ -260,6 +276,7 @@ private fun PhoneTab(
     vm: MainViewModel,
     state: UploadState,
     photos: List<File>,
+    videos: List<File>,
     current: WallpaperChoice,
 ) {
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -323,6 +340,7 @@ private fun PhoneTab(
                 color = LumenColors.Muted,
             )
         }
+        PhoneVideos(vm, videos, current)
     }
 }
 
@@ -394,7 +412,7 @@ private fun NoneTab(vm: MainViewModel, current: WallpaperChoice) {
 
 /** Vignette 16:9 d'une image (URL, Uri ou File) avec bord blanc si sélectionnée. */
 @Composable
-private fun PhotoTile(
+internal fun PhotoTile(
     model: Any,
     label: String?,
     selected: Boolean,
@@ -455,7 +473,9 @@ private fun HomePreview(vm: MainViewModel, dim: Int, blur: Boolean) {
             .clip(RoundedCornerShape(8.dp))
             .border(1.dp, LumenColors.CardAlt, RoundedCornerShape(8.dp)),
     ) {
-        Backdrop(model = vm.wallpaperModel(settings), dimPercent = dim, blur = blur)
+        val album by vm.albumImages.collectAsState()
+        val source = remember(settings.wallpaper, settings.album, album) { vm.backdropSource(settings, album) }
+        WallpaperBackdrop(source, dim, blur, settings.art.takeIf { it.onWallpaper })
         Text(clock.time, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(10.dp))
         Row(
             Modifier

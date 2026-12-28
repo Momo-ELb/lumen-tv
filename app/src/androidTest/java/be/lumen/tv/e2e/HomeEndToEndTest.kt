@@ -4,7 +4,11 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performSemanticsAction
+import android.view.KeyEvent
+import androidx.lifecycle.ViewModelProvider
+import androidx.test.platform.app.InstrumentationRegistry
 import be.lumen.tv.MainActivity
+import be.lumen.tv.MainViewModel
 import be.lumen.tv.ui.TestTags
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
@@ -42,6 +46,17 @@ class HomeEndToEndTest {
         compose.onNodeWithTag(TestTags.SETTINGS).assertExists()
         compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         compose.waitForIdle()
+        compose.onNodeWithTag(TestTags.HOME).assertExists()
+    }
+
+    @Test
+    fun la_veille_de_lumen_se_ferme_a_la_premiere_touche() {
+        compose.activityRule.scenario.onActivity { ViewModelProvider(it)[MainViewModel::class.java].startScreensaver() }
+        compose.waitForIdle()
+        compose.onNodeWithTag(TestTags.SCREENSAVER).assertExists()
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
+        compose.waitForIdle()
+        compose.onNodeWithTag(TestTags.SCREENSAVER).assertDoesNotExist()
         compose.onNodeWithTag(TestTags.HOME).assertExists()
     }
 

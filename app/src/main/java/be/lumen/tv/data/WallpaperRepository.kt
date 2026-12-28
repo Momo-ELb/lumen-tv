@@ -137,16 +137,16 @@ class WallpaperRepository @Inject constructor(@ApplicationContext private val co
         }
     }
 
-    /** Images présentes dans la TV ou sur une clé USB (nécessite la permission lecture). */
-    fun localImages(limit: Int = 200): List<Uri> {
+    /** Images présentes dans la TV ou sur une clé USB (nécessite la permission lecture), d'un dossier si [bucketId]. */
+    fun localImages(limit: Int = 200, bucketId: String? = null): List<Uri> {
         val projection = arrayOf(MediaStore.Images.Media._ID)
         val uris = ArrayList<Uri>()
         runCatching {
             context.contentResolver.query(
                 MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
                 projection,
-                null,
-                null,
+                bucketId?.let { "${MediaStore.Images.ImageColumns.BUCKET_ID} = ?" },
+                bucketId?.let { arrayOf(it) },
                 "${MediaStore.Images.Media.DATE_ADDED} DESC",
             )?.use { cursor ->
                 val idCol = cursor.getColumnIndexOrThrow(MediaStore.Images.Media._ID)
@@ -159,11 +159,60 @@ class WallpaperRepository @Inject constructor(@ApplicationContext private val co
         return uris
     }
 
-    /** Ce que Coil doit charger pour un choix donné (URL, Uri, File) ou null = fond noir. */
+    /** Dossiers d'images de la TV ou de la clé USB (album tournant), du plus fourni au moins fourni. */
+    fun localFolders(): List<LocalFolder> {
+        val counts = LinkedHashMap<String, LocalFolder>()
+        runCatching {
+            context.contentResolver.query(
+                MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                arrayOf(MediaStore.Images.ImageColumns.BUCKET_ID, MediaStore.Images.ImageColumns.BUCKET_DISPLAY_NAME),
+                null,
+                null,
+                null,
+            )?.use { cursor ->
+                val idCol = cursor.getColumnIndexOrThrow(MediaStore.Images.ImageColumns.BUCKET_ID)
+                val nameCol = cursor.getColumnIndexOrThrow(MediaStore.Images.ImageColumns.BUCKET_DISPLAY_NAME)
+                while (cursor.moveToNext()) {
+                    val id = cursor.getString(idCol) ?: continue
+                    val name = cursor.getString(nameCol).orEmpty()
+                    val previous = counts[id]
+                    counts[id] = LocalFolder(id, name.ifBlank { previous?.name.orEmpty() }, (previous?.count ?: 0) + 1)
+                }
+            }
+        }
+        return counts.values.sortedByDescending { it.count }
+    }
+
+    /** Vidéos Pexels téléchargées pour le fond d'écran (hors-ligne, 3 au plus). */
+    val webVideosDir: File
+        get() = File(context.filesDir, "wallpaper_videos").apply { mkdirs() }
+
+    /** Garde la vidéo active et les plus récentes ; supprime le reste (et les téléchargements interrompus). */
+    fun cleanupWebVideos(keep: String?, max: Int = 3) {
+        val files = webVideosDir.listFiles()?.sortedByDescending { it.lastModified() } ?: return
+        var kept = 0
+        files.forEach { f ->
+            val active = f.absolutePath == keep
+            val recent = !f.name.endsWith(".part") && kept < max
+            if (active || recent) kept++ else f.delete()
+        }
+    }
+
+    /** Ce que Coil doit charger pour un choix donné (URL, Uri, File) ou null = fond noir, vidéo ou album. */
     fun modelFor(choice: WallpaperChoice): Any? = when (choice) {
-        WallpaperChoice.None -> null
+        WallpaperChoice.None, WallpaperChoice.Album, is WallpaperChoice.Video -> null
         is WallpaperChoice.BuiltIn -> builtInById(choice.id)?.url
         is WallpaperChoice.Local -> Uri.parse(choice.uri)
         is WallpaperChoice.Uploaded -> File(choice.path).takeIf { it.exists() }
+        is WallpaperChoice.Web -> choice.url
+    }
+
+    /** Texte de la plaque du mode Art : titre et auteur du catalogue, crédit Pexels, sinon rien. */
+    fun captionFor(choice: WallpaperChoice): String = when (choice) {
+        is WallpaperChoice.BuiltIn -> builtInById(choice.id)?.let { w -> listOf(w.title, w.author).filter { it.isNotBlank() }.joinToString(" · ") }.orEmpty()
+        else -> choice.credit
     }
 }
+
+/** Un dossier d'images de la TV (bucket MediaStore). */
+data class LocalFolder(val id: String, val name: String, val count: Int)

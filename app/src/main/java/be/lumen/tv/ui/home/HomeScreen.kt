@@ -59,8 +59,8 @@ import be.lumen.tv.model.Weather
 import be.lumen.tv.ui.AppPickerTarget
 import be.lumen.tv.ui.Screen
 import be.lumen.tv.ui.TestTags
-import be.lumen.tv.ui.components.Backdrop
 import be.lumen.tv.ui.components.IdleOverlay
+import be.lumen.tv.ui.components.WallpaperBackdrop
 import be.lumen.tv.ui.components.RoundIconButton
 import be.lumen.tv.ui.theme.LumenColors
 import be.lumen.tv.util.rememberClock
@@ -151,7 +151,9 @@ fun HomeScreen(vm: MainViewModel) {
             .fillMaxSize()
             .testTag(TestTags.HOME),
     ) {
-        Backdrop(model = vm.wallpaperModel(settings), dimPercent = settings.dimPercent, blur = settings.blur)
+        val album by vm.albumImages.collectAsState()
+        val backdrop = remember(settings.wallpaper, settings.album, album) { vm.backdropSource(settings, album) }
+        WallpaperBackdrop(backdrop, settings.dimPercent, settings.blur, settings.art.takeIf { it.onWallpaper })
 
         Column(
             Modifier
@@ -272,6 +274,15 @@ fun HomeScreen(vm: MainViewModel) {
         )
 
         IdleOverlay(visible = idle)
+        // Horloge au repos : grande heure sur l'accueil atténué (protection OLED).
+        if (idle && settings.screensaver.idleClock) {
+            Box(
+                Modifier
+                    .align(Alignment.Center)
+                    .offset { shift }
+                    .testTag(TestTags.IDLE_CLOCK),
+            ) { ZenClock(clock.time, clock.date, weather) }
+        }
     }
 }
 

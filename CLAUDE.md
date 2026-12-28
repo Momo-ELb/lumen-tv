@@ -52,7 +52,14 @@ app/src/main/java/be/lumen/tv/
                            LumenFonts (polices embarquées res/font, licences OFL dans assets/licenses)
   ui/appearance/           AppearanceScreen (scénario, thème, focus, police, surfaces, icônes, looks)
   ui/components/AppIcon    icône d'app dans le style choisi (original, plaque, contour, néon)
-  dream/LumenDreamService  écran de veille (fond + horloge + pixel shift)
+  dream/LumenDreamService  écran de veille Android (ComposeView → ui/screensaver/ScreensaverContent)
+  data/gallery/            PexelsRepository (API Pexels), PhotoServerRepository (Immich, WebDAV), GalleryRepository
+                           (BackdropSource du fond et de la veille, photos de l'album) ; data/net/HttpClient (OkHttp)
+  model/Gallery.kt         AlbumSettings, PhotoServers, ArtFrame, ScreensaverSettings, GalleryImage, BackdropSource,
+                           AlbumPlaylist (ordre du diaporama), WeatherKind (météo animée)
+  ui/components/Wallpaper  WallpaperBackdrop (image, vidéo ExoPlayer, diaporama), ArtFramed (mode Art)
+  ui/screensaver/          ScreensaverContent, WeatherAnimation, InAppScreensaver (veille de Lumen)
+  ui/overlays/FieldDialog  saisie d'un champ (télécommande ou téléphone)
   ui/home/                 HomeScreen (capsule + rangées), HomeRows (Sources, apps, widgets), Dock, Tiles,
                            ContentRows (Reprendre, rangée d'app, mini-lecteur, note, demande de permission)
   ui/search/               SearchScreen (apps, entrées, réglages de Lumen, contenus ; saisie depuis le téléphone)
@@ -62,7 +69,8 @@ app/src/main/java/be/lumen/tv/
                            PhoneDialogs (proposition du téléphone à valider, fenêtre de partage)
   ui/HomeUiState.kt        états des fenêtres (menu d'app, sélecteur, saisie de nom) · ui/TestTags.kt (e2e)
   ui/assign/               AssignInputScreen + TileImagePicker (image de tuile : téléphone ou TV/USB)
-  ui/decoration/           DecorationScreen (Sélection / Depuis mon téléphone / Sur la TV / Aucun)
+  ui/decoration/           DecorationScreen + DecorationTabs (Sélection, Pexels, Depuis mon téléphone, Sur la TV,
+                           Album, Encadrement, Veille, Aucun)
   ui/settings/             QuickSettingsScreen
   ui/apps/                 AllAppsScreen (catégories auto et perso, apps masquées)
   ui/components/           FocusSurface (style de focus commun), PillButton, ToggleRow, HintBar, Backdrop, QrImage
@@ -172,8 +180,8 @@ clé debug : l'APK ne s'installe alors pas par-dessus une version signée avec l
 Pas d'API Google ni de compte : `data/upload/PhoneServer` (NanoHTTPD) ouvre un petit serveur HTTP local
 pendant qu'un écran qui l'utilise est affiché (`LifecycleResumeEffect` → arrêt en quittant l'écran ou quand l'app
 passe en arrière-plan). L'écran décide de ce que la page peut faire (`UploadTarget` → `PhoneFeature`) :
-Décoration et image de tuile = photos ; Recherche = texte ; « Depuis mon téléphone » = photos, vidéos, note et
-proposition d'accueil.
+Décoration et image de tuile = photos ; Recherche et saisie d'un champ (clé Pexels, serveur photo) = texte ;
+« Depuis mon téléphone » = photos, vidéos, note et proposition d'accueil.
 
 - QR code → `http://<ip-locale>:8765/?t=<jeton>` (jeton aléatoire de 16 caractères, port 8765 à 8769).
 - `GET /` sert `assets/upload.html` : sélecteur de photos du téléphone (Google Photos compris sur Android), réduction
@@ -318,12 +326,37 @@ ci-dessous regroupent les features retenues.
   l'icône de l'app : Original, Plaque (couleur dominante), Contour (gris), Néon (accent).
 - Looks enregistrés (12 au plus) : enregistrer, appliquer, renommer, supprimer.
 
-### v0.7 — fonds et écran de veille
-- Navigateur Pexels (photos et vidéos par thème et couleur ; clé API Pexels gratuite, saisie depuis le téléphone)
-- Vidéo en fond d'écran (Media3 ExoPlayer, muette, en boucle)
-- Album photo tournant (dossiers de la TV, ordre ou aléatoire, intervalle) ; serveur photo Immich ou WebDAV
-- Atelier d'encadrement et mode Art : cadre, passe-partout, plaque sous l'image (fond et / ou veille)
-- Écran de veille enrichi (plusieurs sources, vidéos), horloge au repos, mise en veille auto, météo animée
+### v0.7 (livrée) — fonds et écran de veille
+- Maquettes : canvas Claude Design, ligne « v0.7 — fonds et écran de veille » (Décoration Pexels / album, mode Art
+  et veille).
+- Décoration a 8 onglets : Sélection, Pexels, Depuis mon téléphone, Sur la TV, Album, Encadrement, Veille, Aucun.
+  Le fond affiché passe par `BackdropSource` (image, vidéo, diaporama) construit par `data/gallery/GalleryRepository`
+  et dessiné par `ui/components/Wallpaper.kt` (`WallpaperBackdrop`).
+- Navigateur Pexels (`data/gallery/PexelsRepository`) : clé gratuite de l'utilisateur (`AppSettings.pexelsKey`,
+  saisie à la télécommande ou depuis le téléphone), sélection du moment, recherche, 9 thèmes (recherche envoyée en
+  anglais), 9 couleurs (photos seulement), photos ou vidéos, « Afficher plus », quota restant. Photo choisie =
+  `WallpaperChoice.Web` (1920×1080) avec crédit « Photographe · Pexels » ; vidéo choisie = téléchargée dans
+  `filesDir/wallpaper_videos/` (3 gardées au plus), puis `WallpaperChoice.Video`.
+- Fond vidéo : Media3 ExoPlayer 1.11.1, muet (piste audio désactivée), en boucle, recadré pour couvrir l'écran, en
+  pause quand Lumen passe en arrière-plan. Vidéos reçues du téléphone : Décoration → Depuis mon téléphone → OK.
+- Album tournant (`WallpaperChoice.Album`, `AppSettings.album`) : photos du téléphone, dossier de la TV (bucket
+  MediaStore), Immich (`/api/albums`, vignettes « preview », en-tête `x-api-key`) ou WebDAV (PROPFIND Depth 1,
+  Basic) via `data/gallery/PhotoServerRepository` ; 1 à 60 min, dans l'ordre ou aléatoire (`AlbumPlaylist` : pas
+  deux fois la même image d'affilée), fondu de 1,2 s. Accès aux serveurs dans `AppSettings.servers` (DataStore
+  privé de l'app, comme le code parental).
+- Saisie d'un champ (`FieldDialog`, `UploadTarget.FIELD`) : clé, adresse, identifiant, mot de passe au clavier de la
+  TV ou depuis l'onglet Taper de la page du téléphone (le texte reçu remplace le champ, à valider sur la TV).
+- Mode Art (`ArtFrame`) : cadre Noir / Blanc / Chêne / Doré, passe-partout 0 à 20 % (4 couleurs), plaque
+  « titre · auteur » ; sur le fond et / ou pendant la veille. Tout est dessiné en couleurs unies.
+- Écran de veille (`ScreensaverSettings`, `ui/screensaver/`) : source Fond / Album / Photos du téléphone / Vidéo,
+  horloge, météo animée dessinée (pluie, neige, orage, brouillard, nuages, soleil selon le code WMO), pixel shift.
+  Même contenu dans le DreamService (Compose, `LumenDreamService` fournit Lifecycle et SavedStateRegistry) et dans
+  la veille de Lumen : Aperçu, ou démarrage après 5 à 30 min sans toucher la télécommande sur l'accueil ; la
+  première touche la ferme sans agir (`MainActivity.dispatchKeyEvent`). Horloge au repos : grande heure sur
+  l'accueil atténué par la protection OLED.
+- Conditions Pexels : lien visible vers Pexels et crédit du photographe (faits) ; « ne pas reproduire la fonction
+  principale de Pexels, comme une app de fonds d'écran » : usage personnel dans un launcher, **à valider avec Pexels
+  avant une publication sur Google Play**.
 
 ### v0.8 — widgets
 - Widgets de base (horloge, météo 3 villes, système, réseau, dernière app), agenda ICS, actualités RSS / Atom

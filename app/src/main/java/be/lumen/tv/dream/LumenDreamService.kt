@@ -1,65 +1,75 @@
 package be.lumen.tv.dream
 
-import be.lumen.tv.util.longDateFormat
-import android.graphics.Color
-import android.graphics.Typeface
-import android.os.Handler
-import android.os.Looper
 import android.service.dreams.DreamService
-import android.view.Gravity
-import android.view.ViewGroup
-import android.widget.FrameLayout
-import android.widget.ImageView
-import android.widget.TextView
+import android.view.View
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.setViewTreeLifecycleOwner
+import androidx.savedstate.SavedStateRegistry
+import androidx.savedstate.SavedStateRegistryController
+import androidx.savedstate.SavedStateRegistryOwner
+import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import be.lumen.tv.data.SettingsRepository
-import be.lumen.tv.data.WallpaperRepository
+import be.lumen.tv.data.WeatherRepository
+import be.lumen.tv.data.gallery.GalleryRepository
+import be.lumen.tv.model.AppSettings
+import be.lumen.tv.model.BackdropSource
+import be.lumen.tv.model.ScreensaverSource
+import be.lumen.tv.model.Weather
+import be.lumen.tv.model.WallpaperChoice
+import be.lumen.tv.ui.screensaver.ScreensaverContent
+import be.lumen.tv.ui.theme.LumenTvTheme
 import dagger.hilt.android.AndroidEntryPoint
-import javax.inject.Inject
-import coil.load
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
-import java.util.Locale
-import kotlin.random.Random
+import javax.inject.Inject
+
+/** Ce que l'écran de veille affiche (lu une fois au démarrage de la veille). */
+data class DreamState(
+    val source: BackdropSource = BackdropSource.Empty,
+    val settings: AppSettings = AppSettings(),
+    val weather: Weather? = null,
+)
 
 /**
- * Écran de veille Android TV : le fond d'écran choisi (très assombri) + l'horloge, avec un léger
- * pixel shift chaque minute pour protéger la dalle OLED. À activer dans
- * Paramètres → Écran de veille → Lumen TV.
- *
- * Vues classiques (pas de Compose) : un DreamService n'est pas un LifecycleOwner.
+ * Écran de veille Android TV (Paramètres → Écran de veille → Lumen TV) : même contenu que la veille de
+ * Lumen ([ScreensaverContent]) — fond, album, photos du téléphone ou vidéo, mode Art, horloge, météo animée,
+ * pixel shift. Un DreamService n'est pas un LifecycleOwner : il en fournit un à Compose lui-même.
  */
 @AndroidEntryPoint
-class LumenDreamService : DreamService() {
+class LumenDreamService : DreamService(), LifecycleOwner, SavedStateRegistryOwner {
 
     @Inject lateinit var settingsRepository: SettingsRepository
 
-    @Inject lateinit var wallpaperRepository: WallpaperRepository
+    @Inject lateinit var galleryRepository: GalleryRepository
 
+    @Inject lateinit var weatherRepository: WeatherRepository
+
+    private val lifecycleRegistry = LifecycleRegistry(this)
+    private val savedStateController = SavedStateRegistryController.create(this)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-    private val handler = Handler(Looper.getMainLooper())
-    private lateinit var root: FrameLayout
-    private lateinit var clock: TextView
-    private lateinit var date: TextView
 
-    private val timeFormat = DateTimeFormatter.ofPattern("HH:mm", Locale.getDefault())
-    private val dateFormat = longDateFormat(Locale.getDefault())
+    private val _state = MutableStateFlow(DreamState())
+    internal val state: StateFlow<DreamState> = _state
 
-    private val tick = object : Runnable {
-        override fun run() {
-            val now = LocalDateTime.now()
-            clock.text = timeFormat.format(now)
-            date.text = dateFormat.format(now).replaceFirstChar { it.uppercase() }
-            // Pixel shift : ±8 px, une fois par minute.
-            root.translationX = Random.nextInt(-8, 9).toFloat()
-            root.translationY = Random.nextInt(-8, 9).toFloat()
-            handler.postDelayed(this, millisUntilNextMinute())
-        }
+    override val lifecycle: Lifecycle get() = lifecycleRegistry
+    override val savedStateRegistry: SavedStateRegistry get() = savedStateController.savedStateRegistry
+
+    override fun onCreate() {
+        super.onCreate()
+        savedStateController.performRestore(null)
+        lifecycleRegistry.currentState = Lifecycle.State.CREATED
     }
 
     override fun onAttachedToWindow() {
@@ -67,70 +77,74 @@ class LumenDreamService : DreamService() {
         isInteractive = false
         isFullscreen = true
         isScreenBright = false
-
+        lifecycleRegistry.currentState = Lifecycle.State.RESUMED
+        window?.decorView?.let {
+            it.setViewTreeLifecycleOwner(this)
+            it.setViewTreeSavedStateRegistryOwner(this)
+        }
         setContentView(buildContent())
-        handler.post(tick)
     }
 
-    /** Fond, horloge et date ; séparé de [onAttachedToWindow] pour être testé sans fenêtre. */
-    internal fun buildContent(): FrameLayout {
-        val density = resources.displayMetrics.density
-        fun dp(v: Int) = (v * density).toInt()
-
-        root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
-
-        val image = ImageView(this).apply {
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            alpha = 0.30f
+    /** Vue Compose de la veille et chargement de son contenu ; séparé pour être testé sans fenêtre. */
+    internal fun buildContent(): View {
+        load()
+        return ComposeView(this).apply {
+            setViewTreeLifecycleOwner(this@LumenDreamService)
+            setViewTreeSavedStateRegistryOwner(this@LumenDreamService)
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
+            setContent {
+                val current by state.collectAsState()
+                val saver = current.settings.screensaver
+                LumenTvTheme {
+                    ScreensaverContent(
+                        source = current.source,
+                        art = current.settings.art.takeIf { it.onScreensaver },
+                        showClock = saver.clock,
+                        weather = current.weather,
+                        animatedWeather = saver.weather,
+                    )
+                }
+            }
         }
-        root.addView(image, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+    }
 
-        clock = TextView(this).apply {
-            setTextColor(Color.WHITE)
-            textSize = 48f
-            typeface = Typeface.DEFAULT_BOLD
-            alpha = 0.85f
-        }
-        root.addView(
-            clock,
-            FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                gravity = Gravity.START or Gravity.BOTTOM
-                setMargins(dp(48), 0, 0, dp(56))
-            },
-        )
-
-        date = TextView(this).apply {
-            setTextColor(Color.LTGRAY)
-            textSize = 14f
-            alpha = 0.85f
-        }
-        root.addView(
-            date,
-            FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                gravity = Gravity.START or Gravity.BOTTOM
-                setMargins(dp(50), 0, 0, dp(36))
-            },
-        )
-
+    internal fun load() {
         scope.launch {
             val settings = settingsRepository.settings.first()
-            val model = wallpaperRepository.modelFor(settings.wallpaper)
-            if (model != null) image.load(model) { crossfade(600) }
+            val needsAlbum = settings.screensaver.source == ScreensaverSource.ALBUM ||
+                (settings.screensaver.source == ScreensaverSource.WALLPAPER && settings.wallpaper == WallpaperChoice.Album)
+            val album = if (needsAlbum) galleryRepository.albumImages(settings.album, settings.servers) else emptyList()
+            _state.value = DreamState(galleryRepository.screensaverSource(settings, album), settings)
+            if (settings.screensaver.clock && settings.weatherCity.isNotBlank()) {
+                val weather = runCatching {
+                    val lat = settings.weatherLat
+                    val lon = settings.weatherLon
+                    val place = if (lat != null && lon != null) {
+                        WeatherRepository.Place(lat, lon, settings.weatherLabel.ifBlank { settings.weatherCity })
+                    } else {
+                        weatherRepository.geocode(settings.weatherCity)
+                    }
+                    place?.let { weatherRepository.current(it) }
+                }.getOrNull()
+                _state.value = _state.value.copy(weather = weather)
+            }
         }
-        return root
     }
 
-    /** Met l'horloge à l'heure et décale l'image (pixel shift) ; se relance à la minute suivante. */
-    internal fun tickNow() = tick.run()
+    override fun onDreamingStopped() {
+        lifecycleRegistry.currentState = Lifecycle.State.STARTED
+        super.onDreamingStopped()
+    }
 
     override fun onDetachedFromWindow() {
-        handler.removeCallbacks(tick)
+        lifecycleRegistry.currentState = Lifecycle.State.CREATED
         scope.cancel()
         super.onDetachedFromWindow()
     }
 
-    private fun millisUntilNextMinute(): Long {
-        val now = System.currentTimeMillis()
-        return 60_000L - (now % 60_000L) + 50L
+    override fun onDestroy() {
+        lifecycleRegistry.currentState = Lifecycle.State.DESTROYED
+        scope.cancel()
+        super.onDestroy()
     }
 }
