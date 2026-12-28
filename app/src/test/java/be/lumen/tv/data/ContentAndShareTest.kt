@@ -200,7 +200,14 @@ class ContentAndShareTest {
         assertEquals(listOf(File(video.path).name), wallpapers.videos().map { it.name })
 
         assertNull(wallpapers.importShared(Uri.fromFile(file("texte.txt", "bonjour, ceci n'est pas une image".toByteArray()))))
-        assertNull(wallpapers.importShared(Uri.parse("content://inconnu/rien")))
+        val unreadable = Uri.parse("content://inconnu/rien")
+        shadowOf(app.contentResolver).registerInputStream(
+            unreadable,
+            object : java.io.InputStream() {
+                override fun read(): Int = throw java.io.IOException("illisible")
+            },
+        )
+        assertNull(wallpapers.importShared(unreadable))
         assertTrue(wallpapers.uploadsDir.listFiles().orEmpty().none { it.name.endsWith(".part") })
 
         val tile = wallpapers.copyToTileImages(image.path)!!

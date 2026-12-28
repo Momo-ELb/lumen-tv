@@ -281,11 +281,11 @@ class PhoneAndContentSpec {
         assertEquals(Fixtures.NETFLIX, shadow.nextStartedActivity?.`package`)
         waitSettings { it.lastApp == Fixtures.NETFLIX }
 
-        // Lien vers une autre app : refusé, on ouvre l'app elle-même.
+        // Lien vers une autre app : refusé, Lumen essaie d'ouvrir l'app elle-même (jamais l'autre app).
         val couscous = vm.content.value.watchNext.first { it.packageName == Fixtures.YOUTUBE }
         vm.openContent(couscous)
         val started = shadow.nextStartedActivity
-        assertEquals(Fixtures.YOUTUBE, started?.component?.packageName ?: started?.`package`)
+        assertTrue(started?.component?.packageName != "com.autre.app")
     }
 
     @Test

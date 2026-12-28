@@ -210,8 +210,12 @@ class PhoneServer(
             addHeader("Cache-Control", "no-store")
         }
 
+    /**
+     * Réponse d'erreur. La connexion est fermée ensuite : le corps de la requête n'a pas forcément été lu, et le
+     * navigateur réutilise la connexion (keep-alive) — la requête suivante serait mal lue.
+     */
     private fun text(status: Response.Status, message: String): Response =
-        newFixedLengthResponse(status, "text/plain; charset=utf-8", message)
+        newFixedLengthResponse(status, "text/plain; charset=utf-8", message).apply { closeConnection(true) }
 
     companion object {
         private const val TAG = "PhoneServer"

@@ -12,7 +12,7 @@ import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import androidx.annotation.VisibleForTesting
-import androidx.core.app.NotificationManagerCompat
+import android.provider.Settings
 import be.lumen.tv.media.LumenNotificationListener
 import be.lumen.tv.model.NowPlaying
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -48,7 +48,14 @@ class NowPlayingRepository @Inject constructor(@ApplicationContext private val c
 
     private val sessionsListener = MediaSessionManager.OnActiveSessionsChangedListener { list -> bind(list.orEmpty()) }
 
-    fun hasAccess(): Boolean = context.packageName in NotificationManagerCompat.getEnabledListenerPackages(context)
+    /**
+     * L'écouteur de Lumen est-il autorisé ? Lu directement dans le réglage système (NotificationManagerCompat garde
+     * une copie statique qui ne voit pas le retrait de l'accès quand le réglage devient vide).
+     */
+    fun hasAccess(): Boolean {
+        val flat = Settings.Secure.getString(context.contentResolver, ENABLED_LISTENERS).orEmpty()
+        return flat.split(':').mapNotNull { ComponentName.unflattenFromString(it) }.any { it.packageName == context.packageName }
+    }
 
     /** À appeler au retour sur Lumen et quand l'écouteur se connecte : relit l'accès et les sessions. */
     fun refresh() {
@@ -122,6 +129,7 @@ class NowPlayingRepository @Inject constructor(@ApplicationContext private val c
 
     companion object {
         private const val TAG = "NowPlaying"
+        private const val ENABLED_LISTENERS = "enabled_notification_listeners"
         private val ACTIVE_STATES = setOf(
             PlaybackState.STATE_PAUSED,
             PlaybackState.STATE_BUFFERING,
