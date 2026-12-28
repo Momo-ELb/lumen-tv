@@ -17,7 +17,18 @@ import be.lumen.tv.data.InputsRepository
 import be.lumen.tv.data.SettingsRepository
 import be.lumen.tv.data.WallpaperRepository
 import be.lumen.tv.data.WeatherRepository
-import be.lumen.tv.data.upload.PhotoUploadServer
+import be.lumen.tv.data.content.TvContentRepository
+import be.lumen.tv.data.media.NowPlayingRepository
+import be.lumen.tv.data.upload.PhoneFeature
+import be.lumen.tv.data.upload.PhoneHandler
+import be.lumen.tv.data.upload.PhoneServer
+import be.lumen.tv.model.ContentCard
+import be.lumen.tv.model.ContentState
+import be.lumen.tv.model.HomeNote
+import be.lumen.tv.model.NowPlaying
+import be.lumen.tv.model.PhoneProposal
+import be.lumen.tv.model.ProposalStatus
+import be.lumen.tv.model.SharedMedia
 import be.lumen.tv.model.AppCustom
 import be.lumen.tv.model.AppSettings
 import be.lumen.tv.model.DockConfig
@@ -60,7 +71,10 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 import java.time.LocalDate
 import java.util.UUID
 import javax.inject.Inject
@@ -72,13 +86,19 @@ sealed class UploadState {
     data class Error(val message: String) : UploadState()
 }
 
-/** Ce que deviennent les photos envoyées depuis le téléphone. */
+/** Écran de la TV qui a ouvert le serveur du téléphone : décide de ce que la page peut faire. */
 enum class UploadTarget {
-    /** Fonds d'écran (Décoration → Depuis mon téléphone). */
+    /** Fonds d'écran (Décoration → Depuis mon téléphone) : photos. */
     WALLPAPER,
 
-    /** Image d'une tuile de console (Assigner une entrée → Image de la tuile). */
+    /** Image d'une tuile de console (Assigner une entrée → Image de la tuile) : photos. */
     TILE,
+
+    /** Recherche : texte tapé sur le téléphone. */
+    SEARCH,
+
+    /** « Depuis mon téléphone » : photos, vidéos, note sur l'accueil, proposition d'accueil. */
+    HUB,
 }
 
 enum class PinMode { CREATE, CONFIRM, VERIFY }
@@ -105,6 +125,8 @@ class MainViewModel @Inject constructor(
     private val wallpaperRepo: WallpaperRepository,
     private val weatherRepo: WeatherRepository,
     private val deviceStatus: DeviceStatusRepository,
+    private val contentRepo: TvContentRepository,
+    private val nowPlayingRepo: NowPlayingRepository,
 ) : AndroidViewModel(app) {
 
     private fun str(id: Int, vararg args: Any): String = getApplication<Application>().getString(id, *args)
@@ -128,7 +150,7 @@ class MainViewModel @Inject constructor(
 
     private val _upload = MutableStateFlow<UploadState>(UploadState.Stopped)
     val upload: StateFlow<UploadState> = _upload
-    private var uploadServer: PhotoUploadServer? = null
+    private var uploadServer: PhoneServer? = null
 
     /** Incrémenté à chaque photo reçue ou supprimée, pour rafraîchir la grille. */
     private val _uploadedVersion = MutableStateFlow(0)
@@ -179,6 +201,29 @@ class MainViewModel @Inject constructor(
     private val _remapServiceEnabled = MutableStateFlow(false)
     val remapServiceEnabled: StateFlow<Boolean> = _remapServiceEnabled
 
+    // ---- v0.5 : contenus des apps, lecture en cours, téléphone, partage, recherche ----------
+
+    private val _content = MutableStateFlow(ContentState())
+    val content: StateFlow<ContentState> = _content
+    private var contentJob: Job? = null
+
+    val nowPlaying: StateFlow<NowPlaying?> = nowPlayingRepo.state
+    val notificationAccess: StateFlow<Boolean> = nowPlayingRepo.access
+
+    private val _proposal = MutableStateFlow<PhoneProposal?>(null)
+    val proposal: StateFlow<PhoneProposal?> = _proposal
+    private val proposalStatuses = ConcurrentHashMap<String, ProposalStatus>()
+
+    private val _shared = MutableStateFlow<SharedMedia?>(null)
+    val shared: StateFlow<SharedMedia?> = _shared
+
+    private val _searchQuery = MutableStateFlow("")
+    val searchQuery: StateFlow<String> = _searchQuery
+
+    /** Augmente à chaque vidéo reçue ou supprimée (relecture de la liste). */
+    private val _videosVersion = MutableStateFlow(0)
+    val videosVersion: StateFlow<Int> = _videosVersion
+
     private var lastInteraction = SystemClock.elapsedRealtime()
 
     val builtInWallpapers: List<BuiltInWallpaper> get() = wallpaperRepo.builtIn
@@ -207,6 +252,23 @@ class MainViewModel @Inject constructor(
                 _resting.value = idleFor > REST_MS
             }
         }
+        // Contenus des apps (Reprendre, rangées) : au démarrage puis à chaque changement du TvProvider.
+        refreshContent()
+        viewModelScope.launch {
+            contentRepo.changes().collect {
+                delay(CONTENT_DEBOUNCE_MS)
+                refreshContent()
+            }
+        }
+        nowPlayingRepo.refresh()
+        // Note du téléphone : effacée à son expiration.
+        viewModelScope.launch {
+            while (true) {
+                val note = settings.value.homeNote
+                if (note != null && !note.isActive(System.currentTimeMillis())) update { it.copy(homeNote = null) }
+                delay(NOTE_CHECK_MS)
+            }
+        }
         // Météo : première lecture puis toutes les 30 minutes.
         viewModelScope.launch {
             settingsRepo.settings.first()
@@ -230,6 +292,14 @@ class MainViewModel @Inject constructor(
     }
 
     fun back(): Boolean {
+        if (_proposal.value != null) {
+            refuseProposal()
+            return true
+        }
+        if (_shared.value != null) {
+            _shared.value = null
+            return true
+        }
         if (_learning.value != null) {
             stopLearning()
             return true
@@ -266,7 +336,8 @@ class MainViewModel @Inject constructor(
     val isHome: Boolean get() = _screen.value == Screen.Home
     val hasOverlay: Boolean
         get() = _pin.value != null || _appMenu.value != null || _learning.value != null || _folder.value != null ||
-            _picker.value != null || _rename.value != null || _appearance.value != null
+            _picker.value != null || _rename.value != null || _appearance.value != null ||
+            _proposal.value != null || _shared.value != null
 
     /** Retour à l'accueil (bouton Home), en fermant les fenêtres superposées. */
     fun goHome() {
@@ -277,6 +348,8 @@ class MainViewModel @Inject constructor(
         _picker.value = null
         _rename.value = null
         _appearance.value = null
+        _shared.value = null
+        if (_proposal.value != null) refuseProposal()
         _screen.value = Screen.Home
     }
 
@@ -289,6 +362,8 @@ class MainViewModel @Inject constructor(
             MainActivity.OPEN_DECORATION -> { goHome(); navigate(Screen.Decoration) }
             MainActivity.OPEN_APPS -> { goHome(); navigate(Screen.AllApps) }
             MainActivity.OPEN_REMAP -> { goHome(); navigate(Screen.Remap) }
+            MainActivity.OPEN_SEARCH -> { goHome(); navigate(Screen.Search) }
+            MainActivity.OPEN_PHONE -> { goHome(); navigate(Screen.Phone) }
         }
     }
 
@@ -316,6 +391,8 @@ class MainViewModel @Inject constructor(
         refreshRemapStatus()
         viewModelScope.launch { applyRotation(settings.value, startup = false) }
         refreshWeather(force = false)
+        refreshContent()
+        nowPlayingRepo.refresh()
     }
 
     /** Bascule sur une entrée HDMI ; une entrée verrouillée demande le code parental. */
@@ -891,48 +968,26 @@ class MainViewModel @Inject constructor(
         }
     }
 
-    // ---- Photos envoyées depuis le téléphone -------------------------------------------
+    // ---- Téléphone : serveur local (photos, vidéos, note, accueil, texte) ----------------
 
-    /** Démarre le serveur local (onglet « Depuis mon téléphone » ouvert). */
     /**
-     * Démarre le serveur local d'envoi depuis le téléphone (onglet ou sélecteur ouvert).
-     * [target] décide où vont les photos : fonds d'écran ou images de tuile.
+     * Démarre le serveur local du téléphone (écran ou onglet ouvert). [target] décide de ce que la page
+     * propose et où vont les photos : fonds d'écran, images de tuile, recherche ou tout (« Depuis mon téléphone »).
      */
     fun startUploadServer(target: UploadTarget = UploadTarget.WALLPAPER) {
         if (uploadServer != null && uploadTarget == target) return
         stopUploadServer()
         uploadTarget = target
-        val ip = PhotoUploadServer.localIpv4()
+        val ip = PhoneServer.localIpv4()
         if (ip == null) {
             _upload.value = UploadState.Error(str(R.string.toast_no_network))
             return
         }
-        var received = 0
         val app = getApplication<Application>()
-        val dir = when (target) {
-            UploadTarget.WALLPAPER -> wallpaperRepo.uploadsDir
-            UploadTarget.TILE -> wallpaperRepo.tileImagesDir
-        }
-        for (port in PhotoUploadServer.DEFAULT_PORT until PhotoUploadServer.DEFAULT_PORT + 5) {
-            val page = { app.assets.open("upload.html").bufferedReader().use { it.readText() } }
-            val server = PhotoUploadServer(port, page, dir) { file ->
-                // Appelé sur un thread du serveur : on repasse sur le thread principal.
-                viewModelScope.launch {
-                    received++
-                    (_upload.value as? UploadState.Ready)?.let { _upload.value = it.copy(received = received) }
-                    when (target) {
-                        UploadTarget.WALLPAPER -> {
-                            _uploadedVersion.value++
-                            // La première photo reçue devient le fond d'écran.
-                            if (received == 1) setWallpaper(WallpaperChoice.Uploaded(file.absolutePath))
-                        }
-                        UploadTarget.TILE -> {
-                            _tileImagesVersion.value++
-                            _receivedTileImage.value = file.absolutePath
-                        }
-                    }
-                }
-            }
+        val page = { app.assets.open("upload.html").bufferedReader().use { it.readText() } }
+        val handler = PhoneBridge(target)
+        for (port in PhoneServer.DEFAULT_PORT until PhoneServer.DEFAULT_PORT + 5) {
+            val server = PhoneServer(port, page, handler)
             val started = runCatching { server.start(SERVER_SOCKET_TIMEOUT_MS, false) }.isSuccess
             if (started) {
                 uploadServer = server
@@ -952,6 +1007,78 @@ class MainViewModel @Inject constructor(
         if (_upload.value is UploadState.Ready) _upload.value = UploadState.Stopped
     }
 
+    /** Ce que la TV fait des envois du téléphone (appelé sur un thread du serveur → repasse sur le principal). */
+    private inner class PhoneBridge(private val target: UploadTarget) : PhoneHandler {
+        private var received = 0
+
+        override val features: Set<PhoneFeature> = when (target) {
+            UploadTarget.WALLPAPER, UploadTarget.TILE -> setOf(PhoneFeature.PHOTOS)
+            UploadTarget.SEARCH -> setOf(PhoneFeature.TEXT)
+            UploadTarget.HUB -> setOf(PhoneFeature.PHOTOS, PhoneFeature.VIDEOS, PhoneFeature.NOTE, PhoneFeature.HOME)
+        }
+
+        override fun photoDir(): File = if (target == UploadTarget.TILE) wallpaperRepo.tileImagesDir else wallpaperRepo.uploadsDir
+
+        override fun videoDir(): File = wallpaperRepo.videosDir
+
+        override fun onFile(file: File, video: Boolean) {
+            viewModelScope.launch {
+                received++
+                (_upload.value as? UploadState.Ready)?.let { _upload.value = it.copy(received = received) }
+                when {
+                    video -> _videosVersion.value++
+                    target == UploadTarget.TILE -> {
+                        _tileImagesVersion.value++
+                        _receivedTileImage.value = file.absolutePath
+                    }
+                    else -> {
+                        _uploadedVersion.value++
+                        // Décoration : la première photo reçue devient le fond d'écran.
+                        if (target == UploadTarget.WALLPAPER && received == 1) setWallpaper(WallpaperChoice.Uploaded(file.absolutePath))
+                    }
+                }
+            }
+        }
+
+        override fun onText(text: String) {
+            viewModelScope.launch { _searchQuery.value = text }
+        }
+
+        override fun onNote(text: String, author: String, hours: Int) {
+            viewModelScope.launch { setHomeNote(text, author, hours) }
+        }
+
+        override fun onProposal(proposal: PhoneProposal) {
+            viewModelScope.launch { receiveProposal(proposal) }
+        }
+
+        override fun proposalStatus(id: String): ProposalStatus = proposalStatuses[id] ?: ProposalStatus.UNKNOWN
+
+        override fun homeState(): JSONObject = phoneHomeState()
+    }
+
+    /** Dock et apps visibles, pour l'onglet « Accueil » de la page du téléphone. */
+    internal fun phoneHomeState(): JSONObject {
+        val s = settings.value
+        val res = getApplication<Application>().resources
+        val visible = _apps.value.filter { it.packageName !in s.hiddenApps }
+        val byPackage = visible.associateBy { it.packageName }
+        val dock = JSONArray()
+        s.homeLayout.dock.items.forEach { item ->
+            val label = when (item) {
+                is HomeItem.App -> byPackage[item.packageName]?.let { app -> s.custom(app.packageName).name.ifBlank { app.label } }
+                is HomeItem.Folder -> s.homeLayout.folder(item.id)?.name?.ifBlank { res.getString(R.string.folder_default_name) }
+                is HomeItem.Widget -> null
+            }
+            if (label != null) dock.put(JSONObject().put("key", item.serialize()).put("label", label))
+        }
+        val apps = JSONArray()
+        visible.map { it.packageName to s.custom(it.packageName).name.ifBlank { it.label } }
+            .sortedBy { it.second.lowercase() }
+            .forEach { (pkg, label) -> apps.put(JSONObject().put("pkg", pkg).put("label", label)) }
+        return JSONObject().put("dock", dock).put("apps", apps)
+    }
+
     fun deleteUploaded(file: File) {
         viewModelScope.launch(Dispatchers.IO) {
             if (!wallpaperRepo.deleteUploaded(file)) return@launch
@@ -963,7 +1090,199 @@ class MainViewModel @Inject constructor(
         }
     }
 
+    // ---- Contenus des apps : Reprendre et rangées de contenu (v0.5) ------------------------
+
+    fun refreshContent(force: Boolean = false) {
+        if (!force && contentJob?.isActive == true) return
+        contentJob?.cancel()
+        contentJob = viewModelScope.launch { _content.value = contentRepo.load() }
+    }
+
+    /** Réponse à la demande de permission READ_TV_LISTINGS (fenêtre Android). */
+    fun onTvListingsPermission(granted: Boolean) {
+        refreshContent(force = true)
+        if (!granted) toast(str(R.string.content_permission_denied, TvContentRepository.ADB_GRANT))
+    }
+
+    /** Ouvre un programme dans son app ; en mode enfants, seulement les apps autorisées ; app verrouillée = code. */
+    fun openContent(card: ContentCard) {
+        val s = settings.value
+        if (s.kidsMode && card.packageName !in s.kidsAllowedApps) {
+            toast(str(R.string.toast_kids_blocked))
+            return
+        }
+        val run = {
+            val intent = contentRepo.intentFor(card)
+            val opened = intent != null && runCatching { getApplication<Application>().startActivity(intent) }.isSuccess
+            if (opened) update { it.copy(lastApp = card.packageName) } else launchPackage(card.packageName)
+        }
+        if (card.packageName in s.lockedApps && s.kidsPin.isNotBlank()) {
+            askPin(str(R.string.pin_title_parental), PinMode.VERIFY) { run() }
+        } else {
+            run()
+        }
+    }
+
+    /** Ajoute la rangée « Reprendre » (sous les Sources) si elle n'existe plus. */
+    fun addContinueRow() {
+        updateLayout { layout ->
+            if (layout.hasContinueRow) layout else layout.addRowBelowSources(HomeRow(newId("continue"), RowKind.CONTINUE))
+        }
+    }
+
+    /** Ajoute une rangée de contenu d'une app (chaîne [channelKey]). */
+    fun addChannelRow(channelKey: String): String {
+        val id = newId("channel")
+        updateLayout { layout ->
+            if (layout.rows.any { it.kind == RowKind.CHANNEL && it.channel == channelKey }) layout
+            else layout.addRow(HomeRow(id, RowKind.CHANNEL, channel = channelKey))
+        }
+        return id
+    }
+
+    // ---- Lecture en cours (v0.5) ----------------------------------------------------------
+
+    fun mediaToggle() = nowPlayingRepo.togglePlay()
+    fun mediaNext() = nowPlayingRepo.next()
+    fun mediaPrevious() = nowPlayingRepo.previous()
+
+    fun mediaOpen() {
+        if (!nowPlayingRepo.open()) toast(str(R.string.now_playing_open_failed))
+    }
+
+    /** Ouvre le réglage Android de l'accès aux notifications ; s'il n'existe pas sur la TV, donne la commande ADB. */
+    fun openNotificationAccess() {
+        val app = getApplication<Application>()
+        val intents = buildList {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                add(
+                    Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS).putExtra(
+                        Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME,
+                        android.content.ComponentName(app, be.lumen.tv.media.LumenNotificationListener::class.java).flattenToString(),
+                    ),
+                )
+            }
+            add(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+        }
+        val opened = intents.any { intent ->
+            runCatching { app.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
+        }
+        if (!opened) toast(str(R.string.now_playing_access_adb, NowPlayingRepository.ADB_ALLOW))
+    }
+
+    // ---- Note sur l'accueil (v0.5) ---------------------------------------------------------
+
+    fun setHomeNote(text: String, author: String, hours: Int) {
+        val note = HomeNote.create(text, author, hours, System.currentTimeMillis()) ?: return
+        update { it.copy(homeNote = note) }
+        toast(if (note.author.isBlank()) str(R.string.note_received) else str(R.string.note_received_from, note.author))
+    }
+
+    fun clearHomeNote() {
+        update { it.copy(homeNote = null) }
+        toast(str(R.string.note_cleared))
+    }
+
+    // ---- Proposition d'accueil depuis le téléphone (v0.5) -------------------------------
+
+    /** Proposition reçue du téléphone (aussi appelée par les tests d'écran). Une seule à la fois : la précédente est refusée. */
+    internal fun receiveProposal(proposal: PhoneProposal) {
+        _proposal.value?.let { proposalStatuses[it.id] = ProposalStatus.REFUSED }
+        proposalStatuses[proposal.id] = ProposalStatus.PENDING
+        _proposal.value = proposal
+    }
+
+    /** Applique la proposition ; en mode enfants avec code, le code parental est demandé. */
+    fun acceptProposal() {
+        val proposal = _proposal.value ?: return
+        val apply = {
+            val installed = _apps.value.map { it.packageName }.toSet()
+            updateLayout { proposal.applyTo(it, newId("row"), installed) }
+            proposalStatuses[proposal.id] = ProposalStatus.ACCEPTED
+            _proposal.value = null
+            toast(str(R.string.proposal_applied))
+        }
+        val s = settings.value
+        if (s.kidsMode && s.kidsPin.isNotBlank()) askPin(str(R.string.pin_title_parental), PinMode.VERIFY) { apply() } else apply()
+    }
+
+    fun refuseProposal() {
+        val proposal = _proposal.value ?: return
+        proposalStatuses[proposal.id] = ProposalStatus.REFUSED
+        _proposal.value = null
+    }
+
+    // ---- Partage Android et vidéos (v0.5) -------------------------------------------------
+
+    /** Image ou vidéo partagée par une app de la TV (déjà copiée par ShareReceiverActivity). */
+    fun openShared(path: String, video: Boolean) {
+        val file = File(path)
+        val dir = if (video) wallpaperRepo.videosDir else wallpaperRepo.uploadsDir
+        if (!file.isFile || file.parentFile?.canonicalPath != dir.canonicalPath) return
+        goHome()
+        if (video) _videosVersion.value++ else _uploadedVersion.value++
+        _shared.value = SharedMedia(file.absolutePath, video)
+    }
+
+    fun useSharedAsWallpaper() {
+        val media = _shared.value ?: return
+        _shared.value = null
+        setWallpaper(WallpaperChoice.Uploaded(media.path))
+        toast(str(R.string.share_wallpaper_done))
+    }
+
+    /** Image partagée → image de la tuile d'une entrée déjà assignée. */
+    fun useSharedForTile(inputId: String) {
+        val media = _shared.value ?: return
+        val assignment = settings.value.assignments[inputId] ?: return
+        _shared.value = null
+        viewModelScope.launch {
+            val path = withContext(Dispatchers.IO) { wallpaperRepo.copyToTileImages(media.path) }
+            if (path == null) {
+                toast(str(R.string.toast_image_unreadable))
+            } else {
+                _tileImagesVersion.value++
+                assign(inputId, assignment.copy(imagePath = path))
+                toast(str(R.string.share_tile_done))
+            }
+        }
+    }
+
+    fun keepShared() {
+        val media = _shared.value ?: return
+        _shared.value = null
+        toast(str(if (media.video) R.string.share_kept_video else R.string.share_kept_photo))
+    }
+
+    fun playShared() {
+        val media = _shared.value ?: return
+        _shared.value = null
+        navigate(Screen.Video(media.path))
+    }
+
+    fun videos(): List<File> = wallpaperRepo.videos()
+
+    fun playVideo(file: File) = navigate(Screen.Video(file.absolutePath))
+
+    fun deleteVideo(file: File) {
+        viewModelScope.launch(Dispatchers.IO) {
+            if (wallpaperRepo.deleteVideo(file)) {
+                _videosVersion.value++
+                toast(str(R.string.toast_video_deleted))
+            }
+        }
+    }
+
+    // ---- Recherche (v0.5) -------------------------------------------------------------------
+
+    fun setSearchQuery(query: String) {
+        _searchQuery.value = query.take(MAX_QUERY)
+    }
+
     private companion object {
+        const val MAX_QUERY = 100
+        const val CONTENT_DEBOUNCE_MS = 800L
+        const val NOTE_CHECK_MS = 30_000L
         const val LEARN_TIMEOUT_MS = 15_000L
         const val PIN_LENGTH = 4
         const val IDLE_DIM_MS = 2 * 60 * 1000L

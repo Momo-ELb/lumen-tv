@@ -33,6 +33,12 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleIntent(intent: Intent?) {
+        intent?.getStringExtra(EXTRA_SHARED_PATH)?.let { path ->
+            // Une seule fois : un retour sur Lumen ne doit pas rouvrir la fenêtre de partage.
+            intent.removeExtra(EXTRA_SHARED_PATH)
+            viewModel.openShared(path, intent.getBooleanExtra(EXTRA_SHARED_VIDEO, false))
+            return
+        }
         val target = intent?.getStringExtra(EXTRA_OPEN)
             ?: if (intent?.hasCategory(Intent.CATEGORY_HOME) == true) OPEN_HOME else null
         viewModel.openFromIntent(target)
@@ -69,6 +75,9 @@ class MainActivity : ComponentActivity() {
         } else if (digit in 1..4 && viewModel.isHome && !viewModel.hasOverlay) {
             viewModel.switchToPort(digit)
             return true
+        } else if (keyCode == KeyEvent.KEYCODE_SEARCH && !viewModel.hasOverlay) {
+            viewModel.openFromIntent(OPEN_SEARCH)
+            return true
         }
         return super.onKeyDown(keyCode, event)
     }
@@ -80,5 +89,9 @@ class MainActivity : ComponentActivity() {
         const val OPEN_DECORATION = "decoration"
         const val OPEN_APPS = "apps"
         const val OPEN_REMAP = "remap"
+        const val OPEN_SEARCH = "search"
+        const val OPEN_PHONE = "phone"
+        const val EXTRA_SHARED_PATH = "be.lumen.tv.SHARED_PATH"
+        const val EXTRA_SHARED_VIDEO = "be.lumen.tv.SHARED_VIDEO"
     }
 }

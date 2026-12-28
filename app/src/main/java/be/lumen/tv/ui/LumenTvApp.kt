@@ -26,6 +26,11 @@ import be.lumen.tv.ui.overlays.AppMenuOverlay
 import be.lumen.tv.ui.overlays.AppPickerOverlay
 import be.lumen.tv.ui.overlays.AppearanceOverlay
 import be.lumen.tv.ui.overlays.FolderOverlay
+import be.lumen.tv.ui.overlays.ProposalDialog
+import be.lumen.tv.ui.overlays.SharedDialog
+import be.lumen.tv.ui.phone.PhoneScreen
+import be.lumen.tv.ui.phone.VideoPlayerScreen
+import be.lumen.tv.ui.search.SearchScreen
 import be.lumen.tv.ui.overlays.RenameDialog
 import be.lumen.tv.ui.remap.RemapScreen
 import be.lumen.tv.ui.settings.QuickSettingsScreen
@@ -43,6 +48,9 @@ fun LumenTvApp(vm: MainViewModel) {
     val learning by vm.learning.collectAsState()
     val settings by vm.settings.collectAsState()
     val apps by vm.apps.collectAsState()
+    val proposal by vm.proposal.collectAsState()
+    val shared by vm.shared.collectAsState()
+    val inputs by vm.inputs.collectAsState()
     val context = LocalContext.current
 
     LaunchedEffect(message) {
@@ -54,7 +62,7 @@ fun LumenTvApp(vm: MainViewModel) {
 
     // Retour : ferme d'abord une fenêtre superposée, puis revient à l'accueil ; sur l'accueil, ne fait rien.
     val hasOverlay = pin != null || appMenu != null || learning != null || folderId != null ||
-        picker != null || rename != null || appearance != null
+        picker != null || rename != null || appearance != null || proposal != null || shared != null
     BackHandler(enabled = screen != Screen.Home || hasOverlay) { vm.back() }
 
     // Taille du contenu : on agrandit ou réduit toute l'interface en changeant la densité.
@@ -70,6 +78,9 @@ fun LumenTvApp(vm: MainViewModel) {
                 Screen.Settings -> QuickSettingsScreen(vm, onBack = { vm.back() })
                 Screen.Remap -> RemapScreen(vm, onBack = { vm.back() })
                 Screen.EditHome -> EditHomeScreen(vm, onBack = { vm.back() })
+                Screen.Search -> SearchScreen(vm, onBack = { vm.back() })
+                Screen.Phone -> PhoneScreen(vm, onBack = { vm.back() })
+                is Screen.Video -> VideoPlayerScreen(s.path, onDone = { vm.back() })
             }
 
             folderId?.let { id ->
@@ -89,6 +100,22 @@ fun LumenTvApp(vm: MainViewModel) {
 
             rename?.let { request ->
                 RenameDialog(request, onSubmit = vm::submitRename, onCancel = vm::cancelRename)
+            }
+
+            shared?.let { media ->
+                SharedDialog(
+                    media = media,
+                    settings = settings,
+                    inputs = inputs,
+                    onWallpaper = vm::useSharedAsWallpaper,
+                    onTile = vm::useSharedForTile,
+                    onPlay = vm::playShared,
+                    onKeep = vm::keepShared,
+                )
+            }
+
+            proposal?.let { p ->
+                ProposalDialog(p, settings, apps, onAccept = vm::acceptProposal, onRefuse = vm::refuseProposal)
             }
 
             pin?.let { request ->

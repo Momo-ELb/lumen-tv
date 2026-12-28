@@ -217,6 +217,25 @@ adb shell settings put secure accessibility_enabled 1
 | B11.13 | Fermer Lumen TV normalement (Home système, autre app), attendre 1 min, presser une touche remappée | Le service tourne toujours et exécute l'action ; pas de crash (logcat) |
 | B11.14 | Mettre à jour l'APK (`adb install -r` d'une nouvelle build) | Le service reste activé après la mise à jour, les touches remappées fonctionnent |
 
+### B12 — Contenus des apps, recherche, téléphone, partage (v0.5)
+Préparer : installer une app qui publie dans le TvProvider (ex. l'exemple Google « Leanback showcase » ou YouTube
+connecté) et y lancer une vidéo quelques secondes.
+
+| ID | Étapes | Attendu |
+|---|---|---|
+| B12.1 | Accueil, rangée Reprendre, sans permission | Carte « Afficher ce que tes apps proposent » + bouton Autoriser + commande ADB |
+| B12.2 | Autoriser (fenêtre Android) ou `adb shell pm grant be.lumen.tv android.permission.READ_TV_LISTINGS`, revenir sur Lumen | Cartes de Reprendre (image, titre, S·É, barre d'avancement) ; OK ouvre le programme dans son app |
+| B12.3 | Modifier l'accueil → « Rangée d'une app » | Liste des chaînes publiées ; en choisir une → rangée « App · Chaîne » sur l'accueil |
+| B12.4 | Mode enfants ON | Pas de carte d'une app hors accueil enfants ; app verrouillée → code demandé |
+| B12.5 | Lecture en cours : `adb shell cmd notification allow_listener be.lumen.tv/be.lumen.tv.media.LumenNotificationListener`, lancer de la musique (YouTube Music, Spotify) puis Home | Mini-lecteur sous la capsule : titre, artiste, pochette ; pause / suivant / précédent agissent ; OK sur la pochette ouvre l'app |
+| B12.6 | Réglages rapides → Lecture en cours | Ouvre le réglage Android, ou toast avec la commande ADB si la TV ne l'a pas |
+| B12.7 | Loupe de l'accueil (ou touche Recherche), taper « net » au clavier de la TV | Apps, entrées, réglages de Lumen et contenus trouvés ; OK ouvre chaque résultat |
+| B12.8 | Recherche : scanner le QR, taper sur le téléphone | Le texte s'écrit sur la TV lettre par lettre |
+| B12.9 | Depuis mon téléphone : onglet Note, 3 h, « Afficher sur la TV » | Toast sur la TV, note jaune sur l'accueil ; appui long dessus = effacée ; après l'expiration elle disparaît seule |
+| B12.10 | Onglet Accueil : monter une app du Dock, nouvelle rangée avec 2 apps, « Proposer à la TV » | Fenêtre de validation sur la TV ; Accepter → Dock et rangée changés, le téléphone affiche « Accepté » ; Refuser → rien ne change, « Refusé » |
+| B12.11 | Onglet Photos : envoyer une vidéo MP4 (< 300 Mo) | Reçue dans « Reçus » avec le symbole lecture ; OK = lecture plein écran (OK pause, ← → 10 s, Retour) ; appui long = supprimée |
+| B12.12 | Depuis une app de la TV (explorateur de fichiers), partager une image puis une vidéo → « Utiliser dans Lumen TV » | Fenêtre de choix : fond d'écran / image d'une tuile / garder ; vidéo : lire / garder |
+
 ---
 
 ## 4. Phase C — Sony AG9 (avec Mohamed)
@@ -241,6 +260,9 @@ adb shell dumpsys tv_input | grep -iE "TvInputInfo|hdmi|parent"   # référence 
 | C10 | Fluidité | Focus fluide, pas de saccade au chargement des fonds ; `adb shell dumpsys meminfo be.lumen.tv` < 200 Mo |
 | C11 | Mise à jour : réinstaller un APK plus récent (`adb install -r`) | S'installe par-dessus sans désinstaller, réglages conservés (même clé) |
 | C12 | Redémarrage de la TV | Le service d'accessibilité reste actif, Home → Lumen TV fonctionne après le démarrage |
+| C13 | Reprendre sur la AG9 (Netflix, YouTube, Prime Video, VRT MAX, Auvio) après `pm grant … READ_TV_LISTINGS` | Noter les apps qui publient dans Watch Next et celles qui n'apparaissent pas (limite de l'app, pas de Lumen) |
+| C14 | Accès aux notifications sur la AG9 : réglage Android présent ? Sinon commande `cmd notification allow_listener` | Mini-lecteur visible avec la musique ; noter le chemin du réglage dans `CLAUDE.md` |
+| C15 | Envoi d'une vidéo du vrai téléphone (MP4 et MOV d'iPhone) | Lecture plein écran fluide ; noter les formats qui ne passent pas |
 
 ---
 

@@ -23,6 +23,17 @@ Dernière vérification des versions : 27/12/2026.
 | 14 | Publication sur le compte Google Play du développeur | Release signée et minifiée produite par la CI | Plus tard (fiche Play à créer) |
 | 15 | Vérifier les nouveautés Android avant chaque version | Ce fichier + `gradle/libs.versions.toml` | À chaque version |
 
+## Veille Android avant la v0.5 (28/12/2026)
+
+- AGP 9.5.3 reste la dernière version stable (9.6 en préversion) ; Compose BOM 2026.12.00 déjà utilisé.
+- `androidx.tvprovider` 1.1.0 existe, mais Lumen lit le TvProvider avec les colonnes de `TvContract` sans
+  bibliothèque. `READ_EPG_DATA` n'est plus vérifiée ; lire les programmes des autres apps demande
+  `READ_TV_LISTINGS` (dangereuse, accordable par ADB) ; `ACCESS_ALL_EPG_DATA` / `ACCESS_WATCHED_PROGRAMS` restent
+  réservées au système.
+- `MediaSessionManager.getActiveSessions` exige toujours un écouteur de notifications autorisé (ou
+  `MEDIA_CONTENT_CONTROL`, réservée au système) ; la bibliothèque Media3 n'apporte rien de plus pour lire les
+  sessions des autres apps.
+
 ## Pourquoi Kotlin 2.4 et pas 2.5
 
 Kotlin 2.5.0 est sorti le 02/12/2026, mais Dagger / Hilt 2.61 (dernière version) lit les métadonnées Kotlin

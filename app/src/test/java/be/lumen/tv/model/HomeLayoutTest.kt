@@ -99,7 +99,7 @@ class HomeLayoutTest {
     fun accueil_par_defaut_reprend_les_favoris_v03_dans_le_dock() {
         val layout = HomeLayout.default(listOf("com.netflix", "com.plex"))
         assertEquals(listOf(netflix, plex), layout.dock.items)
-        assertEquals(listOf(RowKind.SOURCES, RowKind.WIDGETS), layout.rows.map { it.kind })
+        assertEquals(listOf(RowKind.SOURCES, RowKind.CONTINUE, RowKind.WIDGETS), layout.rows.map { it.kind })
     }
 
     @Test

@@ -41,6 +41,7 @@ abstract class LumenAppTest {
         override fun before() {
             val ctx = ApplicationProvider.getApplicationContext<Context>()
             Fixtures.installApps(ctx)
+            FakeTvProvider.install(ctx)
             tileImage = Fixtures.image(File(ctx.filesDir, "tile_images"), "tuile-test.png").absolutePath
             Fixtures.image(File(ctx.filesDir, "phone_photos"), "photo-test.png")
             rich = Fixtures.richSettings(tileImage)

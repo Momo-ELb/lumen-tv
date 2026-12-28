@@ -38,13 +38,21 @@ app/src/main/java/be/lumen/tv/
   data/AppsRepository      apps LEANBACK_LAUNCHER (+ LAUNCHER en option), lancement
   data/SettingsRepository  DataStore
   data/WallpaperRepository catalogue assets/wallpapers.json, MediaStore, phone_photos/, tile_images/
-  data/upload/             PhotoUploadServer (NanoHTTPD local) + assets/upload.html (page du téléphone)
+  data/upload/             PhoneServer (NanoHTTPD local : photos, vidéos, note, accueil, texte) + MediaSniffer
+                           + assets/upload.html (page du téléphone, onglets selon l'écran ouvert sur la TV)
+  data/content/            TvContentRepository : Reprendre (Watch Next) et chaînes des apps lus dans le TvProvider
+  data/media/              NowPlayingRepository : session média active (mini-lecteur) ; media/LumenNotificationListener
+  share/                   ShareReceiverActivity « Utiliser dans Lumen TV » (ACTION_SEND image / vidéo)
   data/WeatherRepository   Open-Meteo (géocodage + météo courante)
   data/DeviceStatusRepository réseau (Wi-Fi / Ethernet), stockage et mémoire libres (capsule, widget Système)
   dream/LumenDreamService  écran de veille (fond + horloge + pixel shift)
-  ui/home/                 HomeScreen (capsule + rangées), HomeRows (Sources, apps, widgets), Dock, Tiles
+  ui/home/                 HomeScreen (capsule + rangées), HomeRows (Sources, apps, widgets), Dock, Tiles,
+                           ContentRows (Reprendre, rangée d'app, mini-lecteur, note, demande de permission)
+  ui/search/               SearchScreen (apps, entrées, réglages de Lumen, contenus ; saisie depuis le téléphone)
+  ui/phone/                PhoneScreen « Depuis mon téléphone » (QR, reçus) et VideoPlayerScreen (VideoView)
   ui/edit/                 EditHomeScreen « Modifier l'accueil » (rangées, dispositions, Dock, taille, capsule)
-  ui/overlays/             AppMenuOverlay, FolderOverlay, AppPickerOverlay, RenameDialog, AppearanceOverlay
+  ui/overlays/             AppMenuOverlay, FolderOverlay, AppPickerOverlay, RenameDialog, AppearanceOverlay,
+                           PhoneDialogs (proposition du téléphone à valider, fenêtre de partage)
   ui/HomeUiState.kt        états des fenêtres (menu d'app, sélecteur, saisie de nom) · ui/TestTags.kt (e2e)
   ui/assign/               AssignInputScreen + TileImagePicker (image de tuile : téléphone ou TV/USB)
   ui/decoration/           DecorationScreen (Sélection / Depuis mon téléphone / Sur la TV / Aucun)
@@ -139,17 +147,38 @@ dans le dépôt. En CI elle vient des secrets ; en local, dans `local.properties
 `lumen.keystore=/chemin/lumen-tv.p12` et `lumen.keystore.password=…`. Sans clé, Android Studio signe avec sa
 clé debug : l'APK ne s'installe alors pas par-dessus une version signée avec la vraie clé (désinstaller d'abord).
 
-## Photos depuis le téléphone (remplace Google Photos)
+### Permissions à accorder sur la TV (v0.5)
 
-Pas d'API Google ni de compte : `data/upload/PhotoUploadServer` (NanoHTTPD) ouvre un petit serveur HTTP local
-pendant que l'onglet « Depuis mon téléphone » est affiché (`LifecycleResumeEffect` → arrêt en quittant l'onglet ou
-quand l'app passe en arrière-plan).
+- **Reprendre et rangées des apps** : `READ_TV_LISTINGS` (permission « dangereuse » du TvProvider). Sans elle, le
+  TvProvider ne montre à Lumen que ses propres lignes. Demandée par le bouton « Autoriser » de la rangée Reprendre ou
+  dans Réglages rapides ; si la TV ne propose pas la fenêtre :
+  `adb shell pm grant be.lumen.tv android.permission.READ_TV_LISTINGS`.
+  Le TvProvider refuse toute sélection SQL sans l'accès complet : `TvContentRepository` lit tout et filtre lui-même.
+  Les liens des programmes (`intent_uri`) n'ouvrent que l'app qui les a publiés, sans droits d'URI.
+- **Lecture en cours** : accès aux notifications pour `LumenNotificationListener` (aucune notification n'est lue :
+  c'est la condition d'Android pour `MediaSessionManager.getActiveSessions`). Réglage Android ouvert depuis Réglages
+  rapides ; s'il manque (certaines TV Sony) :
+  `adb shell cmd notification allow_listener be.lumen.tv/be.lumen.tv.media.LumenNotificationListener`.
+
+## Téléphone (photos, vidéos, note, accueil, recherche)
+
+Pas d'API Google ni de compte : `data/upload/PhoneServer` (NanoHTTPD) ouvre un petit serveur HTTP local
+pendant qu'un écran qui l'utilise est affiché (`LifecycleResumeEffect` → arrêt en quittant l'écran ou quand l'app
+passe en arrière-plan). L'écran décide de ce que la page peut faire (`UploadTarget` → `PhoneFeature`) :
+Décoration et image de tuile = photos ; Recherche = texte ; « Depuis mon téléphone » = photos, vidéos, note et
+proposition d'accueil.
 
 - QR code → `http://<ip-locale>:8765/?t=<jeton>` (jeton aléatoire de 16 caractères, port 8765 à 8769).
 - `GET /` sert `assets/upload.html` : sélecteur de photos du téléphone (Google Photos compris sur Android), réduction
   dans le navigateur à la taille qui couvre 1920×1080 (JPEG 90 %), envoi une par une avec progression (XHR).
-- `POST /upload` : corps brut ≤ 30 Mo, type reconnu par les premiers octets (JPEG, PNG, WebP, HEIC, GIF),
-  enregistré dans `filesDir/phone_photos/`. La première photo reçue devient le fond d'écran.
+- `GET /state` : fonctions ouvertes, Dock (clé, nom) et apps visibles (paquet, nom) pour l'onglet Accueil.
+- `POST /upload` : corps brut, type reconnu par les premiers octets (`MediaSniffer` : JPEG, PNG, WebP, HEIC, GIF ;
+  vidéos MP4, MOV, 3GP, WebM). Photos ≤ 30 Mo dans `filesDir/phone_photos/`, vidéos ≤ 300 Mo dans
+  `filesDir/phone_videos/`. Dans Décoration, la première photo reçue devient le fond d'écran.
+- `POST /text` : texte de la recherche (200 caractères). `POST /note` : `{text, author, hours}` (1 h à 3 jours,
+  une seule note, `AppSettings.homeNote`). `POST /proposal` : `{dock, rowTitle, rowApps}` → `{id}`, puis
+  `GET /proposal?id=` → `pending` / `accepted` / `refused`. Rien n'est appliqué sans « Accepter » sur la TV
+  (code parental en mode enfants).
 - Appui long sur une photo reçue = suppression (retour au fond par défaut si c'était le fond actif).
 - Limite : téléphone et TV sur le même réseau ; ce n'est pas un album synchronisé.
 
@@ -244,14 +273,24 @@ ci-dessous regroupent les features retenues.
   les libellés construits dans le code en anglais, français et néerlandais.
 - Réglages écrits sur IO (plus de JSON sur le thread principal) ; tests de chaque écran (couverture 85 %).
 
-### v0.5 — contenus et téléphone
-- Rangée « Reprendre » (Watch Next) et rangées de contenu des apps (`TvContractCompat` preview programs).
-  Permissions à vérifier sur la AG9 (`READ_EPG_DATA`, accès aux programmes des autres apps) ; ADB si besoin.
-- Recherche globale : apps, entrées, réglages Lumen ; saisie depuis le téléphone (QR)
-- Lecture en cours : mini-lecteur sur l'accueil (`MediaSessionManager`, demande l'accès aux notifications)
-- Téléphone : éditer l'accueil (ordre du Dock, nouvelle rangée) avec validation sur la TV, note affichée sur
-  l'accueil (1 h à 3 jours), envoi de vidéos en plus des photos
-- Partage Android : « Utiliser dans Lumen TV » (`ACTION_SEND` image ou vidéo)
+### v0.5 (livrée) — contenus et téléphone
+- Maquettes : canvas Claude Design, ligne « v0.5 — contenus et téléphone » (accueil, recherche, téléphone, validation).
+- Rangée « Reprendre » (`RowKind.CONTINUE`, Watch Next de toutes les apps, avancement) et rangées de contenu
+  (`RowKind.CHANNEL`, `HomeRow.channel` = « paquet/id » d'une chaîne preview visible). Lecture directe du TvProvider
+  (colonnes de `TvContract`, sans bibliothèque), rafraîchie par un `ContentObserver`. Accueil existant : Reprendre
+  ajoutée une seule fois sous les Sources (`HomeLayout.VERSION` = 2). Ajout / suppression dans Modifier l'accueil.
+  Mode enfants : seulement les contenus des apps autorisées ; app verrouillée = code ; app masquée = rien.
+- Recherche globale (`Screen.Search`, bouton loupe, touche Recherche, action du remappeur) : apps, entrées HDMI,
+  réglages de Lumen (mots-clés traduits), contenus ; sans accents ni casse ; saisie depuis le téléphone (QR).
+- Lecture en cours : mini-lecteur sous la capsule (pochette, titre, avancement, précédent / lecture / suivant,
+  ouverture de l'app), option « Lecture en cours » de la capsule.
+- Téléphone : écran « Depuis mon téléphone » (QR, reçus : OK = fond ou lecture, appui long = supprimer) ; page avec
+  onglets Photos (photos et vidéos), Note (1 h à 3 jours, appui long sur la note de l'accueil = effacer), Accueil
+  (ordre du Dock, nouvelle rangée → validation sur la TV), Taper (recherche).
+- Partage Android : « Utiliser dans Lumen TV » (`ShareReceiverActivity`) → fond d'écran, image d'une tuile assignée,
+  garder ; vidéo → lire (VideoView plein écran, OK / ← → / Retour) ou garder.
+- Limites : seules les apps qui publient dans le TvProvider apparaissent (Google TV peut en garder certaines pour
+  lui) ; les vidéos ne sont pas encore des fonds d'écran (v0.7).
 
 ### v0.6 — apparence
 - Scénarios d'accueil : mises en page complètes (Par défaut = accueil A, Zen, Cinéma, Mosaïque, Bureau)

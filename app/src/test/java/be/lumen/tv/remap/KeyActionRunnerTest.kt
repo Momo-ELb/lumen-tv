@@ -51,6 +51,7 @@ class KeyActionRunnerTest {
             KeyAction.QuickSettings to MainActivity.OPEN_SETTINGS,
             KeyAction.Decoration to MainActivity.OPEN_DECORATION,
             KeyAction.AllApps to MainActivity.OPEN_APPS,
+            KeyAction.Search to MainActivity.OPEN_SEARCH,
         ).forEach { (action, target) ->
             runner.run(action, KeyEvent.KEYCODE_PROG_RED, AppSettings())
             assertEquals(target, nextStarted()?.getStringExtra(MainActivity.EXTRA_OPEN))

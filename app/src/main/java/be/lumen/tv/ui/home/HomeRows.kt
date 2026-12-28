@@ -79,6 +79,8 @@ fun rowTitle(row: HomeRow): String = row.title.ifBlank {
         RowKind.SOURCES -> stringResource(R.string.sources)
         RowKind.WIDGETS -> stringResource(R.string.home_widgets)
         RowKind.APPS -> stringResource(R.string.home_apps_row)
+        RowKind.CONTINUE -> stringResource(R.string.content_continue)
+        RowKind.CHANNEL -> stringResource(R.string.content_channel_row)
     }
 }
 

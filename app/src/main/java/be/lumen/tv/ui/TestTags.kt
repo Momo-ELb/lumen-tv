@@ -12,6 +12,17 @@ object TestTags {
     const val ASSIGN = "assign_screen"
     const val DECORATION = "decoration_screen"
     const val REMAP = "remap_screen"
+    const val SEARCH = "search_screen"
+    const val SEARCH_FIELD = "search_field"
+    const val PHONE = "phone_screen"
+    const val VIDEO = "video_screen"
+    const val OPEN_SEARCH = "open_search"
+    const val OPEN_PHONE = "open_phone"
+
+    // Accueil v0.5
+    const val NOW_PLAYING = "now_playing"
+    const val NOTE = "home_note"
+    const val CONTENT_PERMISSION = "content_permission"
 
     // Fenêtres superposées (OverlayScrim)
     const val APP_MENU = "app_menu"
@@ -23,4 +34,7 @@ object TestTags {
     const val TILE_PICKER = "tile_image_picker"
     const val LEARNING = "learning_overlay"
     const val APP_SEARCH = "remap_app_picker"
+    const val PROPOSAL = "phone_proposal"
+    const val SHARED = "shared_dialog"
+    const val CHANNEL_PICKER = "channel_picker"
 }

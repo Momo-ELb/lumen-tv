@@ -152,6 +152,7 @@ sealed class KeyAction {
     object QuickSettings : KeyAction()
     object Decoration : KeyAction()
     object AllApps : KeyAction()
+    object Search : KeyAction()
     object NextInput : KeyAction()
     object Mute : KeyAction()
     object AndroidSettings : KeyAction()
@@ -166,6 +167,7 @@ sealed class KeyAction {
         QuickSettings -> res.getString(R.string.quick_settings)
         Decoration -> res.getString(R.string.decoration)
         AllApps -> res.getString(R.string.all_apps)
+        Search -> res.getString(R.string.search_title)
         NextInput -> res.getString(R.string.key_action_next_input)
         Mute -> res.getString(R.string.key_action_mute)
         AndroidSettings -> res.getString(R.string.key_action_android_settings)
@@ -180,6 +182,7 @@ sealed class KeyAction {
         QuickSettings -> "lumen_settings"
         Decoration -> "lumen_decoration"
         AllApps -> "lumen_apps"
+        Search -> "lumen_search"
         NextInput -> "next_input"
         Mute -> "mute"
         AndroidSettings -> "android_settings"
@@ -196,6 +199,7 @@ sealed class KeyAction {
             s == "lumen_settings" -> QuickSettings
             s == "lumen_decoration" -> Decoration
             s == "lumen_apps" -> AllApps
+            s == "lumen_search" -> Search
             s == "next_input" -> NextInput
             s == "mute" -> Mute
             s == "android_settings" -> AndroidSettings
@@ -283,6 +287,8 @@ data class AppSettings(
     val lastApp: String = "",
     /** Dernière entrée HDMI ouverte depuis Lumen (capsule d'état). */
     val lastInput: String = "",
+    /** Note envoyée depuis le téléphone, affichée sur l'accueil jusqu'à son expiration. */
+    val homeNote: HomeNote? = null,
 ) {
     /** Apps autorisées en mode enfants : celles placées sur l'accueil hors rangées masquées pour les enfants. */
     val kidsAllowedApps: Set<String> get() = homeLayout.allPackages(includeKidsHidden = false)

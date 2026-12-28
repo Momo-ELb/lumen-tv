@@ -20,6 +20,7 @@ import be.lumen.tv.model.DockConfig
 import be.lumen.tv.model.DockSurface
 import be.lumen.tv.model.HomeItem
 import be.lumen.tv.model.HomeLayout
+import be.lumen.tv.model.HomeNote
 import be.lumen.tv.model.HomeRow
 import be.lumen.tv.model.InputAssignment
 import be.lumen.tv.model.KeyAction
@@ -135,6 +136,8 @@ object Fixtures {
         val layout = HomeLayout(
             rows = listOf(
                 HomeRow(HomeLayout.SOURCES_ROW_ID, RowKind.SOURCES),
+                HomeRow(HomeLayout.CONTINUE_ROW_ID, RowKind.CONTINUE),
+                HomeRow("row_channel", RowKind.CHANNEL, channel = FakeTvProvider.YOUTUBE_CHANNEL),
                 HomeRow(
                     "row_line", RowKind.APPS, title = "Vidéo", arrangement = RowArrangement.LINE,
                     items = listOf(HomeItem.App(NETFLIX, big = true), HomeItem.App(YOUTUBE), HomeItem.Folder(folderRow.id)),
@@ -188,6 +191,10 @@ object Fixtures {
                 KeyMapping(0, scanCode = 412, short = KeyAction.Mute),
             ),
             wallpaper = WallpaperChoice.None,
+            homeNote = HomeNote("Pizza à 19 h", "Sara", expiresAt = NOTE_EXPIRES),
         )
     }
+
+    /** 1er janvier 2100 : la note de l'accueil riche ne s'efface pas pendant les tests (horloge simulée). */
+    const val NOTE_EXPIRES = 4_102_444_800_000L
 }

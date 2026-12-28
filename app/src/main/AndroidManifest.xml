@@ -13,6 +13,9 @@
     <!-- Images stockées dans la TV / clé USB -->
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <!-- « Reprendre » et rangées de contenu : programmes publiés par les autres apps (TvProvider).
+         Permission « dangereuse » : demandée à l'écran, ou adb shell pm grant (voir CLAUDE.md). -->
+    <uses-permission android:name="android.permission.READ_TV_LISTINGS" />
 
     <!-- Visibilité des apps (Android 11+) : apps TV, apps classiques (sideload), bascule d'entrée HDMI -->
     <queries>
@@ -28,6 +31,8 @@
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="content" />
         </intent>
+        <!-- TvProvider (Watch Next, chaînes et programmes des apps) -->
+        <provider android:authorities="android.media.tv" />
     </queries>
 
     <application
@@ -77,6 +82,34 @@
             <meta-data
                 android:name="android.accessibilityservice"
                 android:resource="@xml/key_remap_service" />
+        </service>
+
+        <!-- « Utiliser dans Lumen TV » : image ou vidéo partagée par une autre app de la TV -->
+        <activity
+            android:name=".share.ShareReceiverActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:label="@string/share_target_label"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="video/*" />
+            </intent-filter>
+        </activity>
+
+        <!-- Lecture en cours : un écouteur de notifications autorisé donne accès aux sessions média.
+             Aucune notification n'est lue. -->
+        <service
+            android:name=".media.LumenNotificationListener"
+            android:exported="true"
+            android:label="@string/now_playing_listener_label"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
         </service>
 
         <!-- Écran de veille : fond d'écran choisi + horloge, pixel shift OLED -->

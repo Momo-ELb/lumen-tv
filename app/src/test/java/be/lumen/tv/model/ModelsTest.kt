@@ -16,6 +16,7 @@ class ModelsTest {
         KeyAction.QuickSettings,
         KeyAction.Decoration,
         KeyAction.AllApps,
+        KeyAction.Search,
         KeyAction.NextInput,
         KeyAction.Mute,
         KeyAction.AndroidSettings,

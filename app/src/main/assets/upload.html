@@ -5,66 +5,154 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Lumen TV</title>
 <style>
-  :root { color-scheme: dark; }
-  body { margin: 0; background: #000; color: #fff; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-  main { max-width: 560px; margin: 0 auto; padding: 32px 20px 48px; }
-  .brand { font-size: 13px; font-weight: 600; letter-spacing: .18em; text-transform: uppercase; color: #a1a1aa; }
-  h1 { font-size: 28px; line-height: 1.2; margin: 10px 0 8px; }
-  p { color: #a1a1aa; margin: 0 0 24px; line-height: 1.5; }
-  .pick { display: block; width: 100%; box-sizing: border-box; padding: 18px; border-radius: 999px; border: 0;
-          background: #fff; color: #000; font: inherit; font-size: 18px; font-weight: 600; cursor: pointer; }
-  .pick:disabled { opacity: .6; }
-  #files, .hidden-label { display: none; }
-  .status { margin-top: 18px; min-height: 22px; font-size: 15px; color: #d4d4d8; }
+  :root { color-scheme: light; }
+  body { margin: 0; background: #fafafa; color: #18181b; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { background: #fff; border-bottom: 1px solid #e4e4e7; padding: 24px 20px 14px; position: sticky; top: 0; z-index: 1; }
+  main { max-width: 560px; margin: 0 auto; padding: 20px 20px 48px; }
+  .brand { font-size: 20px; font-weight: 700; max-width: 560px; margin: 0 auto; }
+  nav { display: flex; gap: 6px; margin: 12px auto 0; max-width: 560px; flex-wrap: wrap; }
+  nav button { border: 0; border-radius: 999px; padding: 9px 14px; font: inherit; font-size: 14px; font-weight: 600;
+               background: #f4f4f5; color: #18181b; cursor: pointer; }
+  nav button[aria-selected="true"] { background: #18181b; color: #fff; }
+  h1 { font-size: 24px; line-height: 1.2; margin: 4px 0 8px; }
+  h2 { font-size: 16px; margin: 20px 0 8px; }
+  p { color: #52525b; margin: 0 0 18px; line-height: 1.5; }
+  label.field { display: block; font-size: 15px; font-weight: 600; margin: 16px 0 6px; }
+  textarea, input[type=text] { width: 100%; box-sizing: border-box; border: 1px solid #d4d4d8; border-radius: 12px; background: #fff;
+             padding: 12px 14px; font: inherit; font-size: 17px; color: #18181b; }
+  textarea { min-height: 110px; resize: vertical; }
+  .primary { display: block; width: 100%; box-sizing: border-box; padding: 16px; border-radius: 14px; border: 0; margin-top: 18px;
+             background: #18181b; color: #fff; font: inherit; font-size: 17px; font-weight: 700; cursor: pointer; }
+  .primary:disabled { opacity: .5; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { border: 1px solid #d4d4d8; border-radius: 999px; padding: 9px 14px; background: #fff; color: #18181b; font: inherit;
+          font-size: 15px; font-weight: 600; cursor: pointer; }
+  .chip[aria-pressed="true"] { background: #18181b; color: #fff; border-color: #18181b; }
+  .hidden, #files, .hidden-label { display: none; }
+  .status { margin-top: 14px; min-height: 22px; font-size: 15px; color: #3f3f46; }
+  .err { color: #b45309; }
   .list { margin-top: 18px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-  .item { position: relative; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; background: #18181b; }
+  .item { position: relative; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; background: #e4e4e7; }
   .item img { width: 100%; height: 100%; object-fit: cover; display: block; }
-  .bar { position: absolute; left: 0; bottom: 0; height: 4px; width: 0; background: #4ade80; transition: width .2s; }
+  .item .kind { position: absolute; left: 6px; bottom: 8px; font-size: 12px; font-weight: 700; padding: 2px 7px; border-radius: 6px;
+                background: rgba(0, 0, 0, .65); color: #fff; }
+  .bar { position: absolute; left: 0; bottom: 0; height: 4px; width: 0; background: #16a34a; transition: width .2s; }
   .state { position: absolute; right: 6px; top: 6px; font-size: 12px; font-weight: 600; padding: 2px 7px;
-           border-radius: 6px; background: rgba(0, 0, 0, .65); }
-  .err { color: #fbbf24; }
+           border-radius: 6px; background: rgba(0, 0, 0, .65); color: #fff; }
+  .dock { display: flex; flex-direction: column; gap: 6px; }
+  .dock-row { display: flex; align-items: center; gap: 6px; background: #fff; border: 1px solid #e4e4e7; border-radius: 12px; padding: 6px 8px 6px 14px; font-weight: 600; }
+  .dock-row span { flex: 1; }
+  .dock-row button { width: 40px; height: 40px; border: 0; border-radius: 10px; background: #f4f4f5; font-size: 18px; cursor: pointer; }
+  .small { font-size: 14px; color: #71717a; }
 </style>
 </head>
 <body>
-<main>
+<header>
   <div class="brand">Lumen TV</div>
-  <h1 data-i18n="title">Send photos to the TV</h1>
-  <p data-i18n="intro">Pick photos from your gallery, Google Photos included. They show up on the TV right away.</p>
-  <button class="pick" id="pick" type="button" data-i18n="pick">Choose photos</button>
-  <label class="hidden-label" for="files" data-i18n="files">Photos to send</label>
-  <input id="files" type="file" accept="image/*" multiple>
-  <div class="status" id="status" role="status" aria-live="polite"></div>
-  <div class="list" id="list"></div>
+  <nav id="tabs" role="tablist"></nav>
+</header>
+<main>
+  <section id="tab-photos" class="hidden" role="tabpanel">
+    <h1 data-i18n="photosTitle">Send photos to the TV</h1>
+    <p id="photosIntro" data-i18n="photosIntro">Pick photos from your gallery, Google Photos included. They show up on the TV right away.</p>
+    <button class="primary" id="pick" type="button" data-i18n="pick">Choose photos</button>
+    <label class="hidden-label" for="files" data-i18n="files">Files to send</label>
+    <input id="files" type="file" accept="image/*" multiple>
+    <div class="status" id="photosStatus" role="status" aria-live="polite"></div>
+    <div class="list" id="list"></div>
+  </section>
+
+  <section id="tab-note" class="hidden" role="tabpanel">
+    <h1 data-i18n="noteTitle">A note on the home screen</h1>
+    <p data-i18n="noteIntro">One note at a time: a new one replaces the old one. It can be cleared from the TV.</p>
+    <label class="field" for="noteText" data-i18n="noteText">Message</label>
+    <textarea id="noteText" maxlength="280"></textarea>
+    <label class="field" for="noteAuthor" data-i18n="noteAuthor">Signed</label>
+    <input id="noteAuthor" type="text" maxlength="40" autocomplete="nickname">
+    <div class="field" id="durationLabel" data-i18n="noteDuration" style="font-weight:600;margin:16px 0 6px">For</div>
+    <div class="chips" id="durations" role="group" aria-labelledby="durationLabel"></div>
+    <button class="primary" id="sendNote" type="button" data-i18n="noteSend">Show on the TV</button>
+    <div class="status" id="noteStatus" role="status" aria-live="polite"></div>
+  </section>
+
+  <section id="tab-home" class="hidden" role="tabpanel">
+    <h1 data-i18n="homeTitle">Edit the home screen</h1>
+    <p data-i18n="homeIntro">Nothing changes until someone accepts on the TV.</p>
+    <h2 data-i18n="dockOrder">Dock order</h2>
+    <div class="dock" id="dock"></div>
+    <h2 data-i18n="newRow">New row</h2>
+    <label class="hidden-label" for="rowTitle" data-i18n="rowTitle">Row name</label>
+    <input id="rowTitle" type="text" maxlength="40">
+    <p class="small" data-i18n="rowApps" style="margin:10px 0 8px">Apps in the row</p>
+    <div class="chips" id="rowApps"></div>
+    <button class="primary" id="sendHome" type="button" data-i18n="homeSend">Propose to the TV</button>
+    <div class="status" id="homeStatus" role="status" aria-live="polite"></div>
+  </section>
+
+  <section id="tab-text" class="hidden" role="tabpanel">
+    <h1 data-i18n="textTitle">Type the search</h1>
+    <p data-i18n="textIntro">What you type shows up in the TV search, letter by letter.</p>
+    <label class="hidden-label" for="typed" data-i18n="textTitle">Type the search</label>
+    <input id="typed" type="text" maxlength="100" autocomplete="off" enterkeyhint="search">
+    <div class="status" id="textStatus" role="status" aria-live="polite"></div>
+  </section>
 </main>
 <script>
   // Textes de la page dans la langue du téléphone (français, néerlandais, sinon anglais).
   const TEXTS = {
     en: {
-      doc: 'Lumen TV · Send photos', title: 'Send photos to the TV',
-      intro: 'Pick photos from your gallery, Google Photos included. They show up on the TV right away.',
-      pick: 'Choose photos', files: 'Photos to send', waiting: 'Waiting', preparing: 'Preparing…', sending: 'Sending…',
-      sent: 'Sent', expired: 'Link expired', refused: 'Refused', failed: 'Failed',
+      doc: 'Lumen TV', tabPhotos: 'Photos', tabNote: 'Note', tabHome: 'Home', tabText: 'Type',
+      photosTitle: 'Send photos to the TV', photosIntro: 'Pick photos from your gallery, Google Photos included. They show up on the TV right away.',
+      photosVideosTitle: 'Send photos and videos', photosVideosIntro: 'Photos show up on the TV right away. Videos (MP4, MOV, WebM, 300 MB max) can be played on the TV.',
+      pick: 'Choose photos', pickVideos: 'Choose photos or videos', files: 'Files to send', waiting: 'Waiting', preparing: 'Preparing…', sending: 'Sending…',
+      sent: 'Sent', expired: 'Link expired', refused: 'Refused', failed: 'Failed', video: 'Video',
       pending: (n) => 'Sending (' + n + ' left)… keep this page open.',
-      done: (ok, ko) => (ok === 1 ? '1 photo sent' : ok + ' photos sent') +
+      done: (ok, ko) => (ok === 1 ? '1 file sent' : ok + ' files sent') +
         (ko ? ' · ' + ko + (ko === 1 ? ' failure' : ' failures') + ' (TV off or another Wi-Fi?)' : '') + '. You can add more.',
+      noteTitle: 'A note on the home screen', noteIntro: 'One note at a time: a new one replaces the old one. It can be cleared from the TV.',
+      noteText: 'Message', noteAuthor: 'Signed', noteDuration: 'For', noteSend: 'Show on the TV', noteSent: 'The note is on the TV.',
+      hours: (h) => h < 24 ? h + ' h' : (h === 24 ? '1 day' : (h / 24) + ' days'),
+      homeTitle: 'Edit the home screen', homeIntro: 'Nothing changes until someone accepts on the TV.', dockOrder: 'Dock order',
+      newRow: 'New row', rowTitle: 'Row name', rowApps: 'Apps in the row', homeSend: 'Propose to the TV', up: 'Move up', down: 'Move down',
+      waitingTv: 'Waiting: accept on the TV.', accepted: 'Accepted on the TV.', refusedTv: 'Refused on the TV.', nothing: 'Change the order or name a row with at least one app.',
+      textTitle: 'Type the search', textIntro: 'What you type shows up in the TV search, letter by letter.', typed: 'Sent to the TV',
+      unavailable: 'The TV screen that showed the QR code is closed: scan it again.',
     },
     fr: {
-      doc: 'Lumen TV · Envoyer des photos', title: 'Envoyer des photos à la TV',
-      intro: 'Choisis des photos dans ta galerie, Google Photos compris. Elles apparaissent tout de suite sur la TV.',
-      pick: 'Choisir des photos', files: 'Photos à envoyer', waiting: 'En attente', preparing: 'Préparation…', sending: 'Envoi…',
-      sent: 'Envoyée', expired: 'Lien expiré', refused: 'Refusée', failed: 'Échec',
-      pending: (n) => 'Envoi en cours (' + n + (n > 1 ? ' restantes' : ' restante') + ')… garde cette page ouverte.',
-      done: (ok, ko) => (ok > 1 ? ok + ' photos envoyées' : ok + ' photo envoyée') +
+      doc: 'Lumen TV', tabPhotos: 'Photos', tabNote: 'Note', tabHome: 'Accueil', tabText: 'Taper',
+      photosTitle: 'Envoyer des photos à la TV', photosIntro: 'Choisis des photos dans ta galerie, Google Photos compris. Elles apparaissent tout de suite sur la TV.',
+      photosVideosTitle: 'Envoyer des photos et des vidéos', photosVideosIntro: 'Les photos apparaissent tout de suite sur la TV. Les vidéos (MP4, MOV, WebM, 300 Mo max) se lisent sur la TV.',
+      pick: 'Choisir des photos', pickVideos: 'Choisir des photos ou des vidéos', files: 'Fichiers à envoyer', waiting: 'En attente', preparing: 'Préparation…', sending: 'Envoi…',
+      sent: 'Envoyé', expired: 'Lien expiré', refused: 'Refusé', failed: 'Échec', video: 'Vidéo',
+      pending: (n) => 'Envoi en cours (' + n + (n > 1 ? ' restants' : ' restant') + ')… garde cette page ouverte.',
+      done: (ok, ko) => (ok > 1 ? ok + ' fichiers envoyés' : ok + ' fichier envoyé') +
         (ko ? ' · ' + ko + (ko > 1 ? ' échecs' : ' échec') + ' (TV fermée ou autre Wi-Fi ?)' : '') + '. Tu peux en ajouter d’autres.',
+      noteTitle: 'Une note sur l’accueil', noteIntro: 'Une seule note à la fois : la nouvelle remplace l’ancienne. On peut l’effacer depuis la TV.',
+      noteText: 'Message', noteAuthor: 'Signé', noteDuration: 'Pendant', noteSend: 'Afficher sur la TV', noteSent: 'La note est sur la TV.',
+      hours: (h) => h < 24 ? h + ' h' : (h === 24 ? '1 jour' : (h / 24) + ' jours'),
+      homeTitle: 'Modifier l’accueil', homeIntro: 'Rien ne change tant que personne n’accepte sur la TV.', dockOrder: 'Ordre du Dock',
+      newRow: 'Nouvelle rangée', rowTitle: 'Nom de la rangée', rowApps: 'Apps de la rangée', homeSend: 'Proposer à la TV', up: 'Monter', down: 'Descendre',
+      waitingTv: 'En attente : validez sur la TV.', accepted: 'Accepté sur la TV.', refusedTv: 'Refusé sur la TV.', nothing: 'Change l’ordre ou nomme une rangée avec au moins une app.',
+      textTitle: 'Taper la recherche', textIntro: 'Ce que tu tapes s’écrit dans la recherche de la TV, lettre par lettre.', typed: 'Envoyé à la TV',
+      unavailable: 'L’écran de la TV qui affichait le QR code est fermé : rescanne-le.',
     },
     nl: {
-      doc: 'Lumen TV · Foto\'s verzenden', title: 'Foto\'s naar de tv sturen',
-      intro: 'Kies foto\'s uit je galerij, ook uit Google Foto\'s. Ze verschijnen meteen op de tv.',
-      pick: 'Foto\'s kiezen', files: 'Te verzenden foto\'s', waiting: 'Wacht', preparing: 'Voorbereiden…', sending: 'Verzenden…',
-      sent: 'Verzonden', expired: 'Link verlopen', refused: 'Geweigerd', failed: 'Mislukt',
+      doc: 'Lumen TV', tabPhotos: 'Foto\'s', tabNote: 'Notitie', tabHome: 'Startscherm', tabText: 'Typen',
+      photosTitle: 'Foto\'s naar de tv sturen', photosIntro: 'Kies foto\'s uit je galerij, ook uit Google Foto\'s. Ze verschijnen meteen op de tv.',
+      photosVideosTitle: 'Foto\'s en video\'s sturen', photosVideosIntro: 'Foto\'s verschijnen meteen op de tv. Video\'s (MP4, MOV, WebM, max. 300 MB) speel je af op de tv.',
+      pick: 'Foto\'s kiezen', pickVideos: 'Foto\'s of video\'s kiezen', files: 'Te verzenden bestanden', waiting: 'Wacht', preparing: 'Voorbereiden…', sending: 'Verzenden…',
+      sent: 'Verzonden', expired: 'Link verlopen', refused: 'Geweigerd', failed: 'Mislukt', video: 'Video',
       pending: (n) => 'Bezig met verzenden (nog ' + n + ')… laat deze pagina open.',
-      done: (ok, ko) => (ok === 1 ? '1 foto verzonden' : ok + ' foto\'s verzonden') +
+      done: (ok, ko) => (ok === 1 ? '1 bestand verzonden' : ok + ' bestanden verzonden') +
         (ko ? ' · ' + ko + ' mislukt (tv uit of ander wifi?)' : '') + '. Je kunt er nog meer toevoegen.',
+      noteTitle: 'Een notitie op het startscherm', noteIntro: 'Eén notitie tegelijk: een nieuwe vervangt de oude. Je kunt ze wissen op de tv.',
+      noteText: 'Bericht', noteAuthor: 'Getekend', noteDuration: 'Gedurende', noteSend: 'Op de tv tonen', noteSent: 'De notitie staat op de tv.',
+      hours: (h) => h < 24 ? h + ' u' : (h === 24 ? '1 dag' : (h / 24) + ' dagen'),
+      homeTitle: 'Startscherm aanpassen', homeIntro: 'Er verandert niets tot iemand op de tv akkoord gaat.', dockOrder: 'Volgorde van het Dock',
+      newRow: 'Nieuwe rij', rowTitle: 'Naam van de rij', rowApps: 'Apps in de rij', homeSend: 'Voorstellen aan de tv', up: 'Omhoog', down: 'Omlaag',
+      waitingTv: 'Wachten: bevestig op de tv.', accepted: 'Aanvaard op de tv.', refusedTv: 'Geweigerd op de tv.', nothing: 'Wijzig de volgorde of geef een rij met minstens één app een naam.',
+      textTitle: 'Zoekopdracht typen', textIntro: 'Wat je typt, verschijnt letter per letter in de zoekfunctie van de tv.', typed: 'Naar de tv gestuurd',
+      unavailable: 'Het tv-scherm met de QR-code is gesloten: scan hem opnieuw.',
     },
   };
   const LANG = (navigator.languages || [navigator.language || 'en'])
@@ -76,14 +164,70 @@
   document.querySelectorAll('[data-i18n]').forEach((el) => { el.textContent = T[el.dataset.i18n]; });
 
   const token = new URLSearchParams(location.search).get('t') || '';
-  const input = document.getElementById('files');
-  const list = document.getElementById('list');
-  const status = document.getElementById('status');
+  const q = (path) => path + (path.includes('?') ? '&' : '?') + 't=' + encodeURIComponent(token);
+  const $ = (id) => document.getElementById(id);
+
+  function post(path, body) {
+    return fetch(q(path), { method: 'POST', body: body, headers: { 'Content-Type': 'application/octet-stream' } });
+  }
+  function setStatus(el, text, error) {
+    el.textContent = text;
+    el.classList.toggle('err', !!error);
+  }
+
+  // ---- Onglets : seulement ce que l'écran de la TV autorise -------------------------------
+  const TABS = [
+    { feature: 'photos', id: 'tab-photos', label: 'tabPhotos' },
+    { feature: 'note', id: 'tab-note', label: 'tabNote' },
+    { feature: 'home', id: 'tab-home', label: 'tabHome' },
+    { feature: 'text', id: 'tab-text', label: 'tabText' },
+  ];
+  let state = { features: ['photos'], dock: [], apps: [] };
+
+  function showTab(id) {
+    TABS.forEach((t) => {
+      $(t.id).classList.toggle('hidden', t.id !== id);
+      const b = document.querySelector('[data-tab="' + t.id + '"]');
+      if (b) b.setAttribute('aria-selected', String(t.id === id));
+    });
+  }
+
+  fetch(q('/state')).then((r) => r.ok ? r.json() : Promise.reject(r.status)).then((s) => {
+    state = s;
+    const available = TABS.filter((t) => (s.features || []).includes(t.feature));
+    const nav = $('tabs');
+    if (available.length > 1) {
+      available.forEach((t) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.setAttribute('role', 'tab');
+        b.dataset.tab = t.id;
+        b.textContent = T[t.label];
+        b.addEventListener('click', () => showTab(t.id));
+        nav.append(b);
+      });
+    }
+    if (s.features.includes('videos')) {
+      $('files').accept = 'image/*,video/*';
+      document.querySelector('#tab-photos h1').textContent = T.photosVideosTitle;
+      $('photosIntro').textContent = T.photosVideosIntro;
+      $('pick').textContent = T.pickVideos;
+    }
+    if (s.features.includes('home')) renderHome();
+    if (available.length) showTab(available[0].id);
+  }).catch(() => {
+    showTab('tab-photos');
+    setStatus($('photosStatus'), T.expired, true);
+  });
+
+  // ---- Photos et vidéos -----------------------------------------------------------------
+  const input = $('files');
+  const list = $('list');
+  const photosStatus = $('photosStatus');
   let queue = Promise.resolve();
   let pending = 0, sent = 0, failed = 0;
 
-  document.getElementById('pick').addEventListener('click', () => input.click());
-
+  $('pick').addEventListener('click', () => input.click());
   input.addEventListener('change', () => {
     const files = Array.from(input.files || []);
     input.value = '';
@@ -95,26 +239,37 @@
     updateStatus();
   });
 
+  const isVideo = (file) => (file.type || '').startsWith('video/');
+
   function addItem(file) {
     const el = document.createElement('div');
     el.className = 'item';
-    const img = document.createElement('img');
-    img.alt = '';
-    const url = URL.createObjectURL(file);
-    img.onload = img.onerror = () => URL.revokeObjectURL(url);
-    img.src = url;
+    if (isVideo(file)) {
+      const kind = document.createElement('div');
+      kind.className = 'kind';
+      kind.textContent = T.video;
+      el.append(kind);
+    } else {
+      const img = document.createElement('img');
+      img.alt = '';
+      const url = URL.createObjectURL(file);
+      img.onload = img.onerror = () => URL.revokeObjectURL(url);
+      img.src = url;
+      el.append(img);
+    }
     const bar = document.createElement('div');
     bar.className = 'bar';
     const st = document.createElement('div');
     st.className = 'state';
     st.textContent = T.waiting;
-    el.append(img, bar, st);
+    el.append(bar, st);
     list.prepend(el);
     return { bar, st };
   }
 
   // Réduit la photo pour qu'elle couvre juste un écran 1920×1080 (envoi rapide, peu de place sur la TV).
   async function shrink(file) {
+    if (isVideo(file)) return file;
     try {
       const url = URL.createObjectURL(file);
       const img = await new Promise((resolve, reject) => {
@@ -142,7 +297,7 @@
     item.st.textContent = T.preparing;
     return shrink(file).then((blob) => new Promise((resolve) => {
       const xhr = new XMLHttpRequest();
-      xhr.open('POST', '/upload?t=' + encodeURIComponent(token));
+      xhr.open('POST', q('/upload'));
       xhr.upload.onprogress = (e) => {
         if (e.lengthComputable) item.bar.style.width = (e.loaded / e.total * 100) + '%';
       };
@@ -170,13 +325,121 @@
   }
 
   function updateStatus() {
-    status.classList.toggle('err', failed > 0 && pending === 0);
-    if (pending > 0) {
-      status.textContent = T.pending(pending);
-    } else if (sent + failed > 0) {
-      status.textContent = T.done(sent, failed);
-    }
+    if (pending > 0) setStatus(photosStatus, T.pending(pending), false);
+    else if (sent + failed > 0) setStatus(photosStatus, T.done(sent, failed), failed > 0);
   }
+
+  // ---- Note --------------------------------------------------------------------------------
+  let hours = 3;
+  [1, 3, 12, 24, 72].forEach((h) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'chip';
+    b.textContent = T.hours(h);
+    b.setAttribute('aria-pressed', String(h === hours));
+    b.addEventListener('click', () => {
+      hours = h;
+      document.querySelectorAll('#durations .chip').forEach((c) => c.setAttribute('aria-pressed', String(c === b)));
+    });
+    $('durations').append(b);
+  });
+  $('sendNote').addEventListener('click', () => {
+    const text = $('noteText').value.trim();
+    if (!text) return;
+    post('/note', JSON.stringify({ text: text, author: $('noteAuthor').value.trim(), hours: hours }))
+      .then((r) => setStatus($('noteStatus'), r.ok ? T.noteSent : (r.status === 403 ? T.unavailable : T.refused), !r.ok))
+      .catch(() => setStatus($('noteStatus'), T.failed, true));
+  });
+
+  // ---- Accueil : ordre du Dock et nouvelle rangée (validation sur la TV) -------------------
+  let dock = [];
+  const picked = new Set();
+
+  function renderHome() {
+    dock = (state.dock || []).slice();
+    drawDock();
+    (state.apps || []).forEach((a) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chip';
+      b.textContent = a.label;
+      b.setAttribute('aria-pressed', 'false');
+      b.addEventListener('click', () => {
+        if (picked.has(a.pkg)) picked.delete(a.pkg); else picked.add(a.pkg);
+        b.setAttribute('aria-pressed', String(picked.has(a.pkg)));
+      });
+      $('rowApps').append(b);
+    });
+  }
+
+  function drawDock() {
+    const box = $('dock');
+    box.replaceChildren();
+    dock.forEach((item, i) => {
+      const row = document.createElement('div');
+      row.className = 'dock-row';
+      const name = document.createElement('span');
+      name.textContent = item.label;
+      const up = document.createElement('button');
+      up.type = 'button';
+      up.textContent = '↑';
+      up.setAttribute('aria-label', T.up + ' ' + item.label);
+      up.disabled = i === 0;
+      up.addEventListener('click', () => { move(i, -1); });
+      const down = document.createElement('button');
+      down.type = 'button';
+      down.textContent = '↓';
+      down.setAttribute('aria-label', T.down + ' ' + item.label);
+      down.disabled = i === dock.length - 1;
+      down.addEventListener('click', () => { move(i, 1); });
+      row.append(name, up, down);
+      box.append(row);
+    });
+  }
+
+  function move(i, delta) {
+    const j = i + delta;
+    if (j < 0 || j >= dock.length) return;
+    const [it] = dock.splice(i, 1);
+    dock.splice(j, 0, it);
+    drawDock();
+  }
+
+  $('sendHome').addEventListener('click', () => {
+    const original = (state.dock || []).map((d) => d.key).join('|');
+    const order = dock.map((d) => d.key);
+    const title = $('rowTitle').value.trim();
+    const body = { dock: order.join('|') === original ? [] : order, rowTitle: title, rowApps: title ? Array.from(picked) : [] };
+    if (!body.dock.length && !(body.rowTitle && body.rowApps.length)) {
+      setStatus($('homeStatus'), T.nothing, true);
+      return;
+    }
+    post('/proposal', JSON.stringify(body))
+      .then((r) => r.ok ? r.json() : Promise.reject(r.status))
+      .then((res) => { setStatus($('homeStatus'), T.waitingTv, false); poll(res.id); })
+      .catch((code) => setStatus($('homeStatus'), code === 403 ? T.unavailable : T.failed, true));
+  });
+
+  function poll(id) {
+    setTimeout(() => {
+      fetch(q('/proposal?id=' + encodeURIComponent(id))).then((r) => r.json()).then((s) => {
+        if (s.status === 'pending') poll(id);
+        else if (s.status === 'accepted') setStatus($('homeStatus'), T.accepted, false);
+        else if (s.status === 'refused') setStatus($('homeStatus'), T.refusedTv, true);
+      }).catch(() => setStatus($('homeStatus'), T.unavailable, true));
+    }, 1500);
+  }
+
+  // ---- Texte de la recherche ---------------------------------------------------------------
+  let typingTimer = null;
+  $('typed').addEventListener('input', () => {
+    clearTimeout(typingTimer);
+    typingTimer = setTimeout(() => {
+      post('/text', $('typed').value)
+        .then((r) => setStatus($('textStatus'), r.ok ? T.typed : T.unavailable, !r.ok))
+        .catch(() => setStatus($('textStatus'), T.failed, true));
+    }, 250);
+  });
 </script>
 </body>
 </html>

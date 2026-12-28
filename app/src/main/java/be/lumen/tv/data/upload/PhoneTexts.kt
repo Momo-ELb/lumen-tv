@@ -29,6 +29,22 @@ internal object PhoneTexts {
             "fr" to "Ce fichier n'est pas une image",
             "nl" to "Dit bestand is geen afbeelding",
         ),
+        "not_media" to mapOf(
+            "en" to "This file is neither a picture nor a video (MP4, MOV, WebM)",
+            "fr" to "Ce fichier n'est ni une image ni une vidéo (MP4, MOV, WebM)",
+            "nl" to "Dit bestand is geen afbeelding of video (MP4, MOV, WebM)",
+        ),
+        "video_too_large" to mapOf(
+            "en" to "Video too large (300 MB maximum)",
+            "fr" to "Vidéo trop lourde (300 Mo maximum)",
+            "nl" to "Video te groot (maximaal 300 MB)",
+        ),
+        "not_allowed" to mapOf(
+            "en" to "Not available from this TV screen",
+            "fr" to "Pas disponible depuis cet écran de la TV",
+            "nl" to "Niet beschikbaar vanaf dit tv-scherm",
+        ),
+        "bad_request" to mapOf("en" to "Invalid request", "fr" to "Demande invalide", "nl" to "Ongeldige aanvraag"),
     )
 
     val keys: Set<String> get() = texts.keys

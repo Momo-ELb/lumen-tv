@@ -40,7 +40,7 @@ class HomeLayoutSpec {
     @Test
     fun quand_on_remonte_une_rangee_alors_elle_passe_avant_la_precedente() {
         val accueil = etantDonneUnAccueil.moveRow("films", -1)
-        assertEquals(listOf("sources", "films", "widgets"), accueil.rows.map { it.id })
+        assertEquals(listOf("sources", "continue", "films", "widgets"), accueil.rows.map { it.id })
     }
 
     @Test

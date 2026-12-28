@@ -43,7 +43,10 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import be.lumen.tv.BuildConfig
+import be.lumen.tv.data.content.TvContentRepository
 import be.lumen.tv.MainViewModel
 import be.lumen.tv.ui.Screen
 import be.lumen.tv.ui.components.HintBar
@@ -60,7 +63,10 @@ fun QuickSettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
     val settings by vm.settings.collectAsState()
     val inputs by vm.inputs.collectAsState()
     val weather by vm.weather.collectAsState()
+    val content by vm.content.collectAsState()
+    val notificationAccess by vm.notificationAccess.collectAsState()
     val context = LocalContext.current
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission(), vm::onTvListingsPermission)
 
     fun open(action: String) {
         runCatching { context.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
@@ -108,6 +114,23 @@ fun QuickSettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
                         else -> pluralStringResource(R.plurals.settings_remap_count, n, n)
                     },
                     onClick = { vm.navigate(Screen.Remap) },
+                ) { Chevron() }
+                SettingRow(title = stringResource(R.string.phone_title), subtitle = stringResource(R.string.settings_phone_desc), onClick = { vm.navigate(Screen.Phone) }) { Chevron() }
+                SettingRow(
+                    title = stringResource(R.string.search_entry_content_access),
+                    subtitle = stringResource(if (content.access) R.string.settings_access_granted else R.string.settings_content_access_desc),
+                    onClick = {
+                        if (content.access) {
+                            vm.refreshContent(force = true)
+                        } else {
+                            runCatching { permission.launch(TvContentRepository.PERMISSION) }.onFailure { vm.onTvListingsPermission(false) }
+                        }
+                    },
+                ) { Chevron() }
+                SettingRow(
+                    title = stringResource(R.string.search_entry_now_playing),
+                    subtitle = stringResource(if (notificationAccess) R.string.settings_access_granted else R.string.settings_now_playing_desc),
+                    onClick = { vm.openNotificationAccess() },
                 ) { Chevron() }
                 WeatherCityRow(
                     city = settings.weatherCity,

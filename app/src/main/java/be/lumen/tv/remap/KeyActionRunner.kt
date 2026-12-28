@@ -37,6 +37,7 @@ class KeyActionRunner(
             KeyAction.QuickSettings -> openLumen(MainActivity.OPEN_SETTINGS)
             KeyAction.Decoration -> openLumen(MainActivity.OPEN_DECORATION)
             KeyAction.AllApps -> openLumen(MainActivity.OPEN_APPS)
+            KeyAction.Search -> openLumen(MainActivity.OPEN_SEARCH)
             KeyAction.NextInput -> nextInput(settings)
             KeyAction.Mute -> audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_TOGGLE_MUTE, AudioManager.FLAG_SHOW_UI)
             KeyAction.AndroidSettings -> if (settings.kidsMode) {

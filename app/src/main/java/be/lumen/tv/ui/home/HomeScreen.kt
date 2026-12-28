@@ -21,6 +21,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Phone
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.runtime.Composable
@@ -77,6 +79,8 @@ fun HomeScreen(vm: MainViewModel) {
     val resting by vm.resting.collectAsState()
     val weather by vm.weather.collectAsState()
     val network by vm.network.collectAsState()
+    val content by vm.content.collectAsState()
+    val nowPlaying by vm.nowPlaying.collectAsState()
     val clock = rememberClock()
     val layout = settings.homeLayout
     val kids = settings.kidsMode
@@ -114,6 +118,17 @@ fun HomeScreen(vm: MainViewModel) {
     }
     val rows = remember(layout.rows, kids) { layout.rows.filter { !kids || !it.hideInKids } }
 
+    // Contenus des apps : jamais ceux d'une app masquée, ni (en mode enfants) d'une app non autorisée.
+    val allowedContent: (String) -> Boolean = remember(settings.hiddenApps, kids, settings.kidsAllowedApps) {
+        { pkg -> pkg !in settings.hiddenApps && (!kids || pkg in settings.kidsAllowedApps) }
+    }
+    val appName: (String) -> String = remember(appsByPackage, settings.appCustom) {
+        { pkg -> appsByPackage[pkg]?.displayName(settings.custom(pkg)) ?: pkg.substringAfterLast('.') }
+    }
+    val now = System.currentTimeMillis()
+    val note = settings.homeNote?.takeIf { it.isActive(now) }
+    val media = nowPlaying?.takeIf { layout.capsule.nowPlaying && allowedContent(it.packageName) }
+
     val firstFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) {
         // La rangée Sources n'est composée qu'au premier passage de la LazyColumn : quelques essais suffisent.
@@ -145,6 +160,22 @@ fun HomeScreen(vm: MainViewModel) {
         ) {
             TopBar(vm, settings, clock.time, if (layout.capsule.date) clock.date else null, weather, network, inputs)
             Spacer(Modifier.height(12.dp))
+            if (media != null || note != null) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    media?.let {
+                        MiniPlayer(
+                            media = it,
+                            appName = appName(it.packageName),
+                            onToggle = vm::mediaToggle,
+                            onPrevious = vm::mediaPrevious,
+                            onNext = vm::mediaNext,
+                            onOpen = vm::mediaOpen,
+                        )
+                    }
+                    note?.let { NoteCard(it, now, onClear = vm::clearHomeNote) }
+                }
+                Spacer(Modifier.height(8.dp))
+            }
 
             LazyColumn(
                 modifier = Modifier.weight(1f),
@@ -172,6 +203,32 @@ fun HomeScreen(vm: MainViewModel) {
                             showBanners = settings.appBanners,
                             actions = actions(HomeContainer.Row(row.id)),
                         )
+                        RowKind.CONTINUE -> ContentRow(
+                            title = rowTitle(row),
+                            chip = null,
+                            cards = content.watchNext.filter { allowedContent(it.packageName) },
+                            appName = appName,
+                            onOpen = vm::openContent,
+                            empty = {
+                                when {
+                                    !content.loaded -> Unit
+                                    !content.access -> ContentPermissionCard(onResult = vm::onTvListingsPermission)
+                                    else -> EmptyRowText(stringResource(R.string.content_continue_empty))
+                                }
+                            },
+                        )
+                        RowKind.CHANNEL -> {
+                            val channel = content.channel(row.channel)
+                            if (channel != null && allowedContent(channel.packageName)) {
+                                ContentRow(
+                                    title = row.title.ifBlank { stringResource(R.string.content_channel_title, appName(channel.packageName), channel.name) },
+                                    chip = null,
+                                    cards = channel.cards,
+                                    appName = appName,
+                                    onOpen = vm::openContent,
+                                )
+                            }
+                        }
                         RowKind.WIDGETS -> {
                             val last = appsByPackage[settings.lastApp]
                             WidgetsRow(
@@ -234,7 +291,23 @@ private fun TopBar(
         }
         StatusCapsule(settings, weather, network, inputs)
         Spacer(Modifier.width(10.dp))
+        RoundIconButton(
+            onClick = { vm.navigate(Screen.Search) },
+            contentDescription = stringResource(R.string.search_title),
+            modifier = Modifier.testTag(TestTags.OPEN_SEARCH),
+        ) {
+            Icon(Icons.Filled.Search, contentDescription = stringResource(R.string.search_title), tint = Color.White, modifier = Modifier.size(13.dp))
+        }
+        Spacer(Modifier.width(8.dp))
         if (!settings.kidsMode) {
+            RoundIconButton(
+                onClick = { vm.navigate(Screen.Phone) },
+                contentDescription = stringResource(R.string.phone_title),
+                modifier = Modifier.testTag(TestTags.OPEN_PHONE),
+            ) {
+                Icon(Icons.Filled.Phone, contentDescription = stringResource(R.string.phone_title), tint = Color.White, modifier = Modifier.size(13.dp))
+            }
+            Spacer(Modifier.width(8.dp))
             RoundIconButton(
                 onClick = { vm.navigate(Screen.EditHome) },
                 contentDescription = stringResource(R.string.action_edit_home),

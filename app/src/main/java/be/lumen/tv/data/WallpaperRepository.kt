@@ -8,10 +8,14 @@ import android.content.ContentUris
 import android.content.Context
 import android.net.Uri
 import android.provider.MediaStore
+import android.util.Log
+import be.lumen.tv.data.upload.MediaSniffer
 import be.lumen.tv.model.BuiltInWallpaper
+import be.lumen.tv.model.SharedMedia
 import be.lumen.tv.model.WallpaperChoice
 import org.json.JSONObject
 import java.io.File
+import java.io.IOException
 
 /** Catalogue intégré, images locales (MediaStore) et photos envoyées depuis le téléphone. */
 @Singleton
@@ -51,6 +55,53 @@ class WallpaperRepository @Inject constructor(@ApplicationContext private val co
 
     fun deleteUploaded(file: File): Boolean =
         file.parentFile?.canonicalPath == uploadsDir.canonicalPath && file.delete()
+
+    /** Vidéos envoyées depuis le téléphone ou partagées par une app de la TV (v0.5 : lues en plein écran). */
+    val videosDir: File
+        get() = File(context.filesDir, "phone_videos").apply { mkdirs() }
+
+    fun videos(): List<File> =
+        videosDir.listFiles { f -> f.isFile && f.length() > 0 && !f.name.endsWith(".part") }
+            ?.sortedByDescending { it.lastModified() }
+            ?: emptyList()
+
+    fun deleteVideo(file: File): Boolean =
+        file.parentFile?.canonicalPath == videosDir.canonicalPath && file.delete()
+
+    /**
+     * Copie une image ou une vidéo partagée par une autre app (« Utiliser dans Lumen TV ») dans
+     * phone_photos/ ou phone_videos/. Le type est reconnu par les premiers octets ; null si ce n'est
+     * ni l'un ni l'autre, ou si la copie échoue.
+     */
+    fun importShared(uri: Uri): SharedMedia? {
+        val staging = File(uploadsDir, "partage-${System.nanoTime()}.part")
+        return try {
+            val input = context.contentResolver.openInputStream(uri) ?: return null
+            input.use { source -> staging.outputStream().use { source.copyTo(it) } }
+            val sniffed = MediaSniffer.sniff(staging) ?: return null
+            val dir = if (sniffed.video) videosDir else uploadsDir
+            val prefix = if (sniffed.video) "video" else "photo"
+            val dest = File(dir, "$prefix-${System.currentTimeMillis()}.${sniffed.extension}")
+            if (!staging.renameTo(dest)) staging.copyTo(dest, overwrite = true)
+            SharedMedia(dest.absolutePath, sniffed.video)
+        } catch (e: IOException) {
+            Log.w("WallpaperRepository", "Partage illisible", e)
+            null
+        } catch (e: SecurityException) {
+            Log.w("WallpaperRepository", "Partage refusé", e)
+            null
+        } finally {
+            staging.delete()
+        }
+    }
+
+    /** Copie une photo reçue (téléphone ou partage) dans tile_images pour une tuile. */
+    fun copyToTileImages(path: String): String? = runCatching {
+        val source = File(path)
+        val dest = File(tileImagesDir, "tuile-${System.currentTimeMillis()}.${source.extension.ifBlank { "jpg" }}")
+        source.copyTo(dest, overwrite = true)
+        dest.absolutePath
+    }.getOrNull()
 
     /** Images choisies pour les tuiles des consoles (envoyées depuis le téléphone ou copiées depuis la TV). */
     val tileImagesDir: File

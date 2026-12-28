@@ -9,4 +9,11 @@ sealed class Screen {
     object Settings : Screen()
     object Remap : Screen()
     object EditHome : Screen()
+    object Search : Screen()
+
+    /** « Depuis mon téléphone » : QR code, photos et vidéos reçues. */
+    object Phone : Screen()
+
+    /** Lecture plein écran d'une vidéo reçue ou partagée. */
+    data class Video(val path: String) : Screen()
 }

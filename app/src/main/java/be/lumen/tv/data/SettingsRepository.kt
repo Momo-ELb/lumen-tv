@@ -16,6 +16,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import be.lumen.tv.model.AppCustom
 import be.lumen.tv.model.AppSettings
 import be.lumen.tv.model.HomeLayout
+import be.lumen.tv.model.HomeNote
 import be.lumen.tv.model.UserCategory
 import be.lumen.tv.model.InputAssignment
 import be.lumen.tv.model.KeyMapping
@@ -62,6 +63,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         val USER_CATEGORIES = stringPreferencesKey("user_categories")
         val LAST_APP = stringPreferencesKey("last_app")
         val LAST_INPUT = stringPreferencesKey("last_input")
+        val HOME_NOTE = stringPreferencesKey("home_note")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { fromPrefs(it) }
@@ -148,6 +150,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
             userCategories = categories,
             lastApp = p[K.LAST_APP] ?: "",
             lastInput = p[K.LAST_INPUT] ?: "",
+            homeNote = p[K.HOME_NOTE]?.let { runCatching { HomeNote.fromJson(JSONObject(it)) }.getOrNull() },
         )
     }
 
@@ -190,6 +193,8 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         p[K.USER_CATEGORIES] = JSONArray().apply { s.userCategories.forEach { put(it.toJson()) } }.toString()
         p[K.LAST_APP] = s.lastApp
         p[K.LAST_INPUT] = s.lastInput
+        val note = s.homeNote
+        if (note == null) p.remove(K.HOME_NOTE) else p[K.HOME_NOTE] = note.toJson().toString()
     }
 
     private fun String?.toLineSet(): Set<String> = this?.split('\n')?.filter { it.isNotBlank() }?.toSet() ?: emptySet()

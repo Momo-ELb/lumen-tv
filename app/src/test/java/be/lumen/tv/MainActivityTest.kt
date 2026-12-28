@@ -78,6 +78,8 @@ class MainActivityTest {
             MainActivity.OPEN_DECORATION to Screen.Decoration,
             MainActivity.OPEN_APPS to Screen.AllApps,
             MainActivity.OPEN_REMAP to Screen.Remap,
+            MainActivity.OPEN_SEARCH to Screen.Search,
+            MainActivity.OPEN_PHONE to Screen.Phone,
             MainActivity.OPEN_HOME to Screen.Home,
         ).forEach { (target, screen) ->
             controller.pause().newIntent(open(target)).resume()
@@ -93,6 +95,18 @@ class MainActivityTest {
         // Chiffre 3 sur l'accueil : bascule (ici une entrée de démonstration, d'où un message).
         controller.get().onKeyDown(KeyEvent.KEYCODE_3, KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_3))
         idle()
+        // Touche Recherche de la télécommande.
+        controller.get().onKeyDown(KeyEvent.KEYCODE_SEARCH, KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_SEARCH))
+        idle()
+        assertEquals(Screen.Search, vm.screen.value)
+
+        // Image partagée par une autre app (copiée par ShareReceiverActivity) : la fenêtre de choix s'ouvre une fois.
+        val photo = java.io.File(controller.get().filesDir, "phone_photos").apply { mkdirs() }.resolve("photo-partagee.png")
+            .apply { writeBytes(ByteArray(16)) }
+        controller.pause().newIntent(open(null).putExtra(MainActivity.EXTRA_SHARED_PATH, photo.absolutePath)).resume()
+        idle()
+        assertEquals(photo.absolutePath, vm.shared.value?.path)
+        assertEquals(Screen.Home, vm.screen.value)
         controller.pause().stop().destroy()
     }
 }

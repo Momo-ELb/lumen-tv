@@ -337,6 +337,7 @@ private fun ColumnScope.ActionEditor(
         add(ActionChoice(KeyAction.QuickSettings, KeyAction.QuickSettings.label(res)))
         add(ActionChoice(KeyAction.Decoration, KeyAction.Decoration.label(res)))
         add(ActionChoice(KeyAction.AllApps, KeyAction.AllApps.label(res)))
+        add(ActionChoice(KeyAction.Search, KeyAction.Search.label(res)))
         inputs.forEach { input ->
             val assignment = assignments[input.inputId]
             add(

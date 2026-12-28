@@ -58,6 +58,7 @@ import be.lumen.tv.model.HomeLayout
 import be.lumen.tv.model.HomeRow
 import be.lumen.tv.model.RowArrangement
 import be.lumen.tv.model.RowKind
+import be.lumen.tv.model.ContentState
 import be.lumen.tv.model.UiScale
 import be.lumen.tv.model.WidgetKind
 import be.lumen.tv.ui.AppPickerTarget
@@ -72,6 +73,7 @@ import be.lumen.tv.ui.home.rowTitle
 import be.lumen.tv.ui.theme.LumenColors
 
 private const val DOCK_KEY = "dock"
+private const val CHANNELS_KEY = "add_channel"
 
 private val ArrangementLabels = mapOf(
     RowArrangement.LINE to R.string.arrangement_line,
@@ -92,7 +94,10 @@ private val WidgetLabels = mapOf(
 fun EditHomeScreen(vm: MainViewModel, onBack: () -> Unit) {
     val settings by vm.settings.collectAsState()
     val inputs by vm.inputs.collectAsState()
+    val content by vm.content.collectAsState()
+    val apps by vm.apps.collectAsState()
     val layout = settings.homeLayout
+    val appName: (String) -> String = { pkg -> apps.firstOrNull { it.packageName == pkg }?.label ?: pkg.substringAfterLast('.') }
     var selected by rememberSaveable { mutableStateOf(layout.rows.firstOrNull()?.id ?: DOCK_KEY) }
     var moving by remember { mutableStateOf<String?>(null) }
     val first = remember { FocusRequester() }
@@ -118,7 +123,7 @@ fun EditHomeScreen(vm: MainViewModel, onBack: () -> Unit) {
                 LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(layout.rows, key = { it.id }) { row ->
                         RowCard(
-                            title = rowTitle(row),
+                            title = editRowTitle(row, content, appName),
                             description = rowDescription(row, inputs.size),
                             chip = if (row.kind == RowKind.APPS) stringResource(ArrangementLabels.getValue(row.arrangement)) else null,
                             selected = selected == row.id,
@@ -146,9 +151,13 @@ fun EditHomeScreen(vm: MainViewModel, onBack: () -> Unit) {
                     }
                 }
                 Spacer(Modifier.height(10.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     PillButton(stringResource(R.string.edit_new_apps_row), onClick = { selected = vm.createAppsRow() }, primary = true)
                     PillButton(stringResource(R.string.edit_new_widgets_row), onClick = { selected = vm.createWidgetsRow() })
+                    if (!layout.hasContinueRow) {
+                        PillButton(stringResource(R.string.edit_new_continue_row), onClick = { vm.addContinueRow() })
+                    }
+                    PillButton(stringResource(R.string.edit_new_channel_row), onClick = { selected = CHANNELS_KEY }, selected = selected == CHANNELS_KEY)
                 }
             }
 
@@ -163,6 +172,8 @@ fun EditHomeScreen(vm: MainViewModel, onBack: () -> Unit) {
                 val row = layout.row(selected)
                 when {
                     selected == DOCK_KEY -> DockPanel(layout, vm)
+                    selected == CHANNELS_KEY -> ChannelPickerPanel(layout, content, appName, vm, onAdded = { selected = it })
+                    row != null && (row.kind == RowKind.CONTINUE || row.kind == RowKind.CHANNEL) -> ContentRowPanel(row, content, vm)
                     row?.kind == RowKind.APPS -> AppsRowPanel(row, vm)
                     row?.kind == RowKind.WIDGETS -> WidgetsRowPanel(row, vm)
                     row?.kind == RowKind.SOURCES -> SourcesPanel(vm)
@@ -181,6 +192,8 @@ private fun rowDescription(row: HomeRow, inputCount: Int): String {
         RowKind.WIDGETS -> row.items.mapNotNull { (it as? HomeItem.Widget)?.kind }
             .map { stringResource(WidgetLabels.getValue(it)) }
             .joinToString(", ")
+        RowKind.CONTINUE -> stringResource(R.string.edit_row_continue_desc)
+        RowKind.CHANNEL -> stringResource(R.string.edit_row_channel_desc)
     }
     return if (row.hideInKids) base + " · " + stringResource(R.string.edit_row_hidden_kids) else base
 }
@@ -307,6 +320,63 @@ private fun WidgetsRowPanel(row: HomeRow, vm: MainViewModel) {
     }
 }
 
+/** Titre d'une rangée dans la liste : pour une rangée de contenu, « App · Chaîne ». */
+@Composable
+private fun editRowTitle(row: HomeRow, content: ContentState, appName: (String) -> String): String {
+    if (row.kind != RowKind.CHANNEL || row.title.isNotBlank()) return rowTitle(row)
+    val channel = content.channel(row.channel) ?: return appName(row.channelPackage)
+    return stringResource(R.string.content_channel_title, appName(channel.packageName), channel.name)
+}
+
+/** Rangée « Reprendre » ou rangée de contenu : renommer, supprimer, masquer en mode enfants. */
+@Composable
+private fun ContentRowPanel(row: HomeRow, content: ContentState, vm: MainViewModel) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        SectionLabel(rowTitle(row))
+        Text(
+            stringResource(if (row.kind == RowKind.CONTINUE) R.string.edit_continue_info else R.string.edit_channel_info),
+            fontSize = 11.sp,
+            color = LumenColors.Light,
+        )
+        if (!content.access) {
+            Text(stringResource(R.string.edit_content_no_access), fontSize = 10.sp, color = LumenColors.Standby)
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            PillButton(stringResource(R.string.menu_rename), onClick = { vm.renameRow(row.id) })
+            PillButton(stringResource(R.string.edit_delete_row), onClick = { vm.deleteRow(row.id) })
+        }
+        ToggleRow(stringResource(R.string.edit_hide_in_kids), null, row.hideInKids, onToggle = { vm.setRowHiddenInKids(row.id, it) })
+    }
+}
+
+/** Choix d'une chaîne publiée par une app, pour en faire une rangée de l'accueil. */
+@Composable
+private fun ChannelPickerPanel(
+    layout: HomeLayout,
+    content: ContentState,
+    appName: (String) -> String,
+    vm: MainViewModel,
+    onAdded: (String) -> Unit,
+) {
+    val used = layout.rows.filter { it.kind == RowKind.CHANNEL }.map { it.channel }.toSet()
+    val available = content.channels.filter { it.key !in used && it.cards.isNotEmpty() }
+    Column(Modifier.testTag(TestTags.CHANNEL_PICKER), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        SectionLabel(stringResource(R.string.edit_new_channel_row))
+        when {
+            !content.access -> Text(stringResource(R.string.edit_content_no_access), fontSize = 11.sp, color = LumenColors.Light)
+            available.isEmpty() -> Text(stringResource(R.string.edit_channels_empty), fontSize = 11.sp, color = LumenColors.Light)
+            else -> FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                available.forEach { channel ->
+                    PillButton(
+                        stringResource(R.string.content_channel_title, appName(channel.packageName), channel.name),
+                        onClick = { onAdded(vm.addChannelRow(channel.key)) },
+                    )
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun SourcesPanel(vm: MainViewModel) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -373,6 +443,7 @@ private fun GlobalPanel(layout: HomeLayout, vm: MainViewModel) {
             PillButton(stringResource(R.string.capsule_opt_weather), onClick = { vm.setCapsule { it.copy(weather = !it.weather) } }, selected = capsule.weather)
             PillButton(stringResource(R.string.capsule_opt_network), onClick = { vm.setCapsule { it.copy(network = !it.network) } }, selected = capsule.network)
             PillButton(stringResource(R.string.capsule_opt_date), onClick = { vm.setCapsule { it.copy(date = !it.date) } }, selected = capsule.date)
+            PillButton(stringResource(R.string.capsule_opt_now_playing), onClick = { vm.setCapsule { it.copy(nowPlaying = !it.nowPlaying) } }, selected = capsule.nowPlaying)
         }
     }
 }

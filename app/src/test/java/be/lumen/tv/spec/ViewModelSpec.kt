@@ -14,6 +14,8 @@ import be.lumen.tv.data.DeviceStatusRepository
 import be.lumen.tv.data.InputsRepository
 import be.lumen.tv.data.SettingsRepository
 import be.lumen.tv.data.WallpaperRepository
+import be.lumen.tv.data.content.TvContentRepository
+import be.lumen.tv.data.media.NowPlayingRepository
 import be.lumen.tv.model.AppSettings
 import be.lumen.tv.model.KeyAction
 import be.lumen.tv.model.WallpaperChoice
@@ -74,7 +76,7 @@ class ViewModelSpec {
     private fun newViewModel(): MainViewModel {
         store.clear()
         return ownedViewModel(store) {
-            MainViewModel(app, settings, InputsRepository(app), AppsRepository(app), wallpapers, Fixtures.weather, DeviceStatusRepository(app))
+            MainViewModel(app, settings, InputsRepository(app), AppsRepository(app), wallpapers, Fixtures.weather, DeviceStatusRepository(app), TvContentRepository(app), NowPlayingRepository(app))
         }
     }
 

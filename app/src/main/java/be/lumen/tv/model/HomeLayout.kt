@@ -9,8 +9,11 @@ enum class RowArrangement { LINE, GRID, SPOTLIGHT, FEATURED }
 /** Widgets disponibles dans une rangée de widgets. */
 enum class WidgetKind { CLOCK, WEATHER, SYSTEM, LAST_APP }
 
-/** Ce que contient une rangée. */
-enum class RowKind { SOURCES, APPS, WIDGETS }
+/**
+ * Ce que contient une rangée. CONTINUE = « Reprendre » (Watch Next de toutes les apps),
+ * CHANNEL = une rangée de contenu proposée par une app ([HomeRow.channel]).
+ */
+enum class RowKind { SOURCES, APPS, WIDGETS, CONTINUE, CHANNEL }
 
 enum class DockSurface { DARK, TRANSLUCENT, NONE }
 
@@ -57,7 +60,12 @@ data class HomeRow(
     val arrangement: RowArrangement = RowArrangement.LINE,
     val items: List<HomeItem> = emptyList(),
     val hideInKids: Boolean = false,
+    /** Rangée de contenu (CHANNEL) : chaîne de l'app, « paquet/identifiant » ([ContentChannel.key]). */
+    val channel: String = "",
 ) {
+    /** Paquet de l'app qui fournit une rangée de contenu. */
+    val channelPackage: String get() = channel.substringBefore('/')
+
     fun toJson(): JSONObject = JSONObject()
         .put("id", id)
         .put("kind", kind.name)
@@ -65,6 +73,7 @@ data class HomeRow(
         .put("arrangement", arrangement.name)
         .put("items", JSONArray().apply { items.forEach { put(it.serialize()) } })
         .put("hideInKids", hideInKids)
+        .put("channel", channel)
 
     companion object {
         fun fromJson(o: JSONObject): HomeRow? {
@@ -76,6 +85,7 @@ data class HomeRow(
                 arrangement = runCatching { RowArrangement.valueOf(o.optString("arrangement")) }.getOrDefault(RowArrangement.LINE),
                 items = o.optJSONArray("items").strings().mapNotNull(HomeItem::parse),
                 hideInKids = o.optBoolean("hideInKids", false),
+                channel = o.optString("channel", ""),
             )
         }
     }
@@ -124,9 +134,12 @@ data class StatusCapsule(
     val weather: Boolean = true,
     val network: Boolean = true,
     val date: Boolean = true,
+    /** Mini-lecteur « Lecture en cours » sous la capsule (si une app joue quelque chose). */
+    val nowPlaying: Boolean = true,
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("input", input).put("weather", weather).put("network", network).put("date", date)
+        .put("nowPlaying", nowPlaying)
 
     companion object {
         fun fromJson(o: JSONObject): StatusCapsule = StatusCapsule(
@@ -134,6 +147,7 @@ data class StatusCapsule(
             weather = o.optBoolean("weather", true),
             network = o.optBoolean("network", true),
             date = o.optBoolean("date", true),
+            nowPlaying = o.optBoolean("nowPlaying", true),
         )
     }
 }
@@ -205,7 +219,7 @@ data class HomeLayout(
                 val allowed = when (r.kind) {
                     RowKind.APPS -> item !is HomeItem.Widget
                     RowKind.WIDGETS -> item is HomeItem.Widget
-                    RowKind.SOURCES -> false
+                    RowKind.SOURCES, RowKind.CONTINUE, RowKind.CHANNEL -> false
                 }
                 if (allowed && item !in r.items) r.copy(items = r.items + item) else r
             }
@@ -235,6 +249,26 @@ data class HomeLayout(
         } else {
             this
         }
+    }
+
+    /**
+     * Réordonne le Dock selon [keys] ([HomeItem.serialize]) : les clés inconnues sont ignorées,
+     * les éléments absents de la liste gardent leur ordre, à la fin.
+     */
+    fun reorderDock(keys: List<String>): HomeLayout {
+        val byKey = dock.items.associateBy { it.serialize() }
+        val ordered = keys.distinct().mapNotNull(byKey::get)
+        val rest = dock.items.filterNot { it in ordered }
+        return copy(dock = dock.copy(items = ordered + rest))
+    }
+
+    /** Rangée « Reprendre » présente ? */
+    val hasContinueRow: Boolean get() = rows.any { it.kind == RowKind.CONTINUE }
+
+    /** Insère une rangée juste sous la rangée Sources (ou en haut s'il n'y en a pas). */
+    fun addRowBelowSources(row: HomeRow): HomeLayout {
+        val index = rows.indexOfFirst { it.kind == RowKind.SOURCES }
+        return copy(rows = rows.toMutableList().apply { add(index + 1, row) })
     }
 
     /** Grande tuile (×2) ou tuile normale, dans une rangée d'apps. */
@@ -284,6 +318,7 @@ data class HomeLayout(
     )
 
     fun toJson(): JSONObject = JSONObject()
+        .put("version", VERSION)
         .put("rows", JSONArray().apply { rows.forEach { put(it.toJson()) } })
         .put("dock", dock.toJson())
         .put("folders", JSONArray().apply { folders.forEach { put(it.toJson()) } })
@@ -293,11 +328,16 @@ data class HomeLayout(
     companion object {
         const val SOURCES_ROW_ID = "sources"
         const val WIDGETS_ROW_ID = "widgets"
+        const val CONTINUE_ROW_ID = "continue"
 
-        /** Accueil par défaut : Sources, widgets, et le Dock avec les anciens favoris (v0.3). */
+        /** Version du format : 2 = v0.5 (rangée « Reprendre » ajoutée une fois aux accueils existants). */
+        const val VERSION = 2
+
+        /** Accueil par défaut : Sources, Reprendre, widgets, et le Dock avec les anciens favoris (v0.3). */
         fun default(favorites: List<String> = emptyList()): HomeLayout = HomeLayout(
             rows = listOf(
                 HomeRow(SOURCES_ROW_ID, RowKind.SOURCES),
+                HomeRow(CONTINUE_ROW_ID, RowKind.CONTINUE),
                 HomeRow(
                     WIDGETS_ROW_ID,
                     RowKind.WIDGETS,
@@ -308,10 +348,16 @@ data class HomeLayout(
         )
 
         fun fromJson(o: JSONObject): HomeLayout {
-            val rows = o.optJSONArray("rows").objects().mapNotNull(HomeRow::fromJson).distinctBy { it.id }
+            val parsed = o.optJSONArray("rows").objects().mapNotNull(HomeRow::fromJson).distinctBy { it.id }
+            // La rangée Sources existe toujours, une seule fois.
+            var rows = if (parsed.none { it.kind == RowKind.SOURCES }) listOf(HomeRow(SOURCES_ROW_ID, RowKind.SOURCES)) + parsed else parsed
+            // Accueil d'avant la v0.5 : « Reprendre » est ajoutée une seule fois, sous les Sources.
+            if (o.optInt("version", 1) < 2 && rows.none { it.kind == RowKind.CONTINUE }) {
+                val index = rows.indexOfFirst { it.kind == RowKind.SOURCES }
+                rows = rows.toMutableList().apply { add(index + 1, HomeRow(CONTINUE_ROW_ID, RowKind.CONTINUE)) }
+            }
             return HomeLayout(
-                // La rangée Sources existe toujours, une seule fois.
-                rows = if (rows.none { it.kind == RowKind.SOURCES }) listOf(HomeRow(SOURCES_ROW_ID, RowKind.SOURCES)) + rows else rows,
+                rows = rows,
                 dock = o.optJSONObject("dock")?.let(DockConfig::fromJson) ?: DockConfig(),
                 folders = o.optJSONArray("folders").objects().mapNotNull(AppFolder::fromJson),
                 uiScale = runCatching { UiScale.valueOf(o.optString("uiScale")) }.getOrDefault(UiScale.NORMAL),
