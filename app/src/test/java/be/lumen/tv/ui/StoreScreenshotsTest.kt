@@ -4,7 +4,9 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RadialGradient
+import android.graphics.RectF
 import android.graphics.Shader
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
@@ -100,9 +102,9 @@ class StoreScreenshotsTest : LumenAppTest() {
         capture(out, "3_maison")
 
         driver.reset(base)
-        vm.navigate(Screen.Decoration)
+        vm.navigate(Screen.AllApps)
         RealTime.sleep(SETTLE_MS)
-        capture(out, "4_decoration")
+        capture(out, "4_apps")
 
         driver.reset(base)
         vm.navigate(Screen.Appearance)
@@ -138,7 +140,7 @@ class StoreScreenshotsTest : LumenAppTest() {
 
     private fun storeSettings(wallpaper: String): AppSettings {
         val apps = listOf(Fixtures.NETFLIX, Fixtures.YOUTUBE, Fixtures.SPOTIFY, Fixtures.GAME, Fixtures.VLC, Fixtures.PLEX, Fixtures.NEWS, Fixtures.PHOTOS)
-        val names = listOf("Cinéma+", "Vidéos", "Musique", "Course", "Lecteur", "Médiathèque", "Infos", "Photos")
+        val custom = storeApps()
         val layout = HomeLayout(
             rows = listOf(
                 HomeRow(HomeLayout.SOURCES_ROW_ID, RowKind.SOURCES),
@@ -155,7 +157,7 @@ class StoreScreenshotsTest : LumenAppTest() {
                 "demo:hdmi2" to InputAssignment(DeviceType.BOX, customName = "Box"),
                 "demo:hdmi3" to InputAssignment(DeviceType.OTHER, customName = "Blu-ray"),
             ),
-            appCustom = apps.zip(names).associate { (pkg, name) -> pkg to AppCustom(name = name) },
+            appCustom = custom,
             hiddenApps = emptySet(),
             lockedApps = emptySet(),
             lockedInputs = emptySet(),
@@ -165,9 +167,75 @@ class StoreScreenshotsTest : LumenAppTest() {
         )
     }
 
+    /**
+     * Apps fictives aux noms génériques, chacune avec une image de tuile dessinée ici (dégradé + forme simple) :
+     * aucune icône ni bannière d'une vraie app dans la fiche.
+     */
+    private fun storeApps(): Map<String, AppCustom> {
+        val apps = listOf(
+            Triple(Fixtures.NETFLIX, "Movies", Glyph.PLAY), Triple(Fixtures.YOUTUBE, "Clips", Glyph.BARS),
+            Triple(Fixtures.SPOTIFY, "Music", Glyph.WAVE), Triple(Fixtures.GAME, "Racing", Glyph.CHEVRON),
+            Triple(Fixtures.VLC, "Player", Glyph.RING), Triple(Fixtures.PLEX, "Library", Glyph.GRID),
+            Triple(Fixtures.NEWS, "News", Glyph.LINES), Triple(Fixtures.PHOTOS, "Photos", Glyph.PEAK),
+            Triple(Fixtures.TOOLS, "Tools", Glyph.GRID), Triple(Fixtures.PHONE_APP, "Remote", Glyph.RING),
+        )
+        val colors = listOf(0xFF2563EB, 0xFF0D9488, 0xFF7C3AED, 0xFFEA580C, 0xFFDB2777, 0xFF059669, 0xFF0284C7, 0xFFCA8A04, 0xFF475569, 0xFF4F46E5)
+        return apps.mapIndexed { index, (pkg, name, glyph) ->
+            pkg to AppCustom(name = name, imagePath = tileImage("store-app-$index.png", colors[index].toInt(), glyph))
+        }.toMap()
+    }
+
+    private enum class Glyph { PLAY, BARS, WAVE, CHEVRON, RING, GRID, LINES, PEAK }
+
+    private fun tileImage(name: String, color: Int, glyph: Glyph): String {
+        val w = 640f
+        val h = 360f
+        val bitmap = Bitmap.createBitmap(w.toInt(), h.toInt(), Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        paint.shader = LinearGradient(0f, 0f, w, h, intArrayOf(color, darker(color)), null, Shader.TileMode.CLAMP)
+        canvas.drawRect(0f, 0f, w, h, paint)
+        paint.shader = null
+        paint.color = 0xF2FFFFFF.toInt()
+        val cx = w / 2
+        val cy = h * 0.42f
+        val r = h * 0.2f
+        when (glyph) {
+            Glyph.PLAY -> canvas.drawPath(Path().apply { moveTo(cx - r * 0.7f, cy - r); lineTo(cx + r, cy); lineTo(cx - r * 0.7f, cy + r); close() }, paint)
+            Glyph.BARS -> repeat(3) { i -> canvas.drawRoundRect(RectF(cx - r + i * r * 0.75f, cy - r * (0.4f + i * 0.3f), cx - r + i * r * 0.75f + r * 0.5f, cy + r), 8f, 8f, paint) }
+            Glyph.WAVE -> repeat(5) { i ->
+                val bar = r * listOf(0.5f, 0.9f, 1.3f, 0.9f, 0.5f)[i]
+                canvas.drawRoundRect(RectF(cx - r * 1.2f + i * r * 0.5f, cy - bar, cx - r * 1.2f + i * r * 0.5f + r * 0.3f, cy + bar), 10f, 10f, paint)
+            }
+            Glyph.CHEVRON -> canvas.drawPath(Path().apply { moveTo(cx - r, cy - r); lineTo(cx + r * 0.2f, cy - r); lineTo(cx + r, cy); lineTo(cx + r * 0.2f, cy + r); lineTo(cx - r, cy + r); lineTo(cx - r * 0.2f, cy); close() }, paint)
+            Glyph.RING -> {
+                paint.style = Paint.Style.STROKE
+                paint.strokeWidth = r * 0.35f
+                canvas.drawCircle(cx, cy, r * 0.8f, paint)
+                paint.style = Paint.Style.FILL
+            }
+            Glyph.GRID -> for (i in 0..1) for (j in 0..1) canvas.drawRoundRect(RectF(cx - r + i * r * 1.1f, cy - r + j * r * 1.1f, cx - r + i * r * 1.1f + r * 0.9f, cy - r + j * r * 1.1f + r * 0.9f), 10f, 10f, paint)
+            Glyph.LINES -> repeat(3) { i -> canvas.drawRoundRect(RectF(cx - r * 1.3f, cy - r + i * r * 0.8f, cx + r * (if (i == 2) 0.4f else 1.3f), cy - r + i * r * 0.8f + r * 0.4f), 8f, 8f, paint) }
+            Glyph.PEAK -> {
+                canvas.drawPath(Path().apply { moveTo(cx - r * 1.4f, cy + r); lineTo(cx - r * 0.3f, cy - r * 0.6f); lineTo(cx + r * 0.4f, cy + r * 0.3f); lineTo(cx + r * 0.8f, cy - r * 0.1f); lineTo(cx + r * 1.4f, cy + r); close() }, paint)
+                canvas.drawCircle(cx + r * 0.9f, cy - r * 0.8f, r * 0.3f, paint)
+            }
+        }
+        val file = File(context.filesDir, "tile_images/$name").apply { parentFile?.mkdirs() }
+        FileOutputStream(file).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        return file.absolutePath
+    }
+
+    private fun darker(color: Int): Int {
+        val r = (color shr 16 and 0xFF) * 6 / 10
+        val g = (color shr 8 and 0xFF) * 6 / 10
+        val b = (color and 0xFF) * 6 / 10
+        return (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+    }
+
     private fun widgetsHome(home: HomeLayout): HomeLayout = home.copy(
         rows = listOf(
-            HomeRow("store_widgets", RowKind.WIDGETS, items = listOf(WidgetKind.CLOCK, WidgetKind.WEATHER, WidgetKind.HOUSE, WidgetKind.TIMER, WidgetKind.SYSTEM).map { HomeItem.Widget(it) }),
+            HomeRow("store_widgets", RowKind.WIDGETS, items = listOf(WidgetKind.CLOCK, WidgetKind.WEATHER, WidgetKind.HOUSE, WidgetKind.TIMER).map { HomeItem.Widget(it) }),
         ) + home.rows,
     )
 

@@ -22,7 +22,7 @@
     <string name="status_oled">حماية OLED مفعّلة</string>
     <string name="action_edit_home">تعديل الشاشة الرئيسية</string>
     <string name="capsule_label">الحالة</string>
-    <string name="capsule_weather">%1$d °C %2$s</string>
+    <string name="capsule_weather">\u2066%1$d °C\u2069 %2$s</string>
     <string name="capsule_input">%1$s · %2$s</string>
     <string name="network_wifi">Wi-Fi</string>
     <string name="network_ethernet">إيثرنت</string>
@@ -222,7 +222,7 @@
     <string name="settings_decoration_desc">الخلفية، التعتيم، التبديل</string>
     <string name="settings_remap">أزرار جهاز التحكم</string>
     <string name="settings_remap_none">إعادة تعيين Home والأزرار الملوّنة وInput…</string>
-    <string name="settings_weather_status">%1$d °C في %2$s</string>
+    <string name="settings_weather_status">\u2066%1$d °C\u2069 في %2$s</string>
     <string name="settings_weather_unavailable">الطقس غير متاح (لا اتصال أو مدينة غير معروفة)</string>
     <string name="settings_options">خيارات</string>
     <string name="settings_kids">وضع الأطفال</string>

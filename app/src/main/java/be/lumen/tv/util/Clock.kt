@@ -11,8 +11,19 @@ import java.util.Locale
 
 data class ClockValue(val time: String, val date: String)
 
-private val timeFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm", Locale.getDefault())
-private val dateFormat: DateTimeFormatter = longDateFormat(Locale.getDefault())
+/** Formats de la langue en cours : recalculés quand la langue de la TV change (le processus, lui, reste en vie). */
+private class Formats(val locale: Locale) {
+    val time: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm", locale)
+    val date: DateTimeFormatter = longDateFormat(locale)
+}
+
+@Volatile
+private var formats = Formats(Locale.getDefault())
+
+private fun currentFormats(): Formats {
+    val locale = Locale.getDefault()
+    return formats.takeIf { it.locale == locale } ?: Formats(locale).also { formats = it }
+}
 
 /**
  * Jour et date dans l'ordre de la langue : « samedi 27 décembre », « zaterdag 27 december »,
@@ -23,8 +34,9 @@ fun longDateFormat(locale: Locale): DateTimeFormatter =
 
 private fun now(): ClockValue {
     val now = LocalDateTime.now()
-    val date = dateFormat.format(now).replaceFirstChar { it.uppercase() }
-    return ClockValue(timeFormat.format(now), date)
+    val current = currentFormats()
+    val date = current.date.format(now).replaceFirstChar { it.uppercase() }
+    return ClockValue(current.time.format(now), date)
 }
 
 /** Horloge qui se met à jour chaque seconde (le texte ne change qu'à la minute). */
