@@ -57,6 +57,15 @@ Dernière vérification des versions : 27/12/2026.
 - `DreamService` n'est pas un `LifecycleOwner` : `LumenDreamService` fournit lui-même `Lifecycle` et
   `SavedStateRegistry` à sa `ComposeView`.
 
+## Veille Android avant la v0.8 (28/12/2026)
+
+- Rien de neuf côté AGP, Compose et Media3 depuis la veille v0.7 du même jour.
+- BCE : `eurofxref-daily.xml`, mis à jour chaque jour ouvrable vers 16 h (CET), 30 devises ; le lev bulgare a quitté
+  la liste au passage de la Bulgarie à l'euro (01/01/2026), le rouble est suspendu depuis 2022.
+- CoinGecko : API publique sans clé (« Keyless Public API ») pour `/simple/price`, limitée en débit : Lumen la lit
+  au plus toutes les 30 minutes. L'offre « Demo » demande une clé : pas nécessaire ici.
+- Agendas : Google Agenda donne une « adresse secrète au format iCal » (ICS) ; les adresses `webcal://` sont du HTTPS.
+
 ## Pourquoi Kotlin 2.4 et pas 2.5
 
 Kotlin 2.5.0 est sorti le 02/12/2026, mais Dagger / Hilt 2.61 (dernière version) lit les métadonnées Kotlin

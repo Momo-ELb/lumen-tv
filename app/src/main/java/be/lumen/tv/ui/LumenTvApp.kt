@@ -40,6 +40,8 @@ import be.lumen.tv.ui.theme.LumenFonts
 import androidx.tv.material3.LocalTextStyle
 import be.lumen.tv.ui.overlays.RenameDialog
 import be.lumen.tv.ui.overlays.FieldDialog
+import be.lumen.tv.ui.overlays.WidgetDetail
+import be.lumen.tv.ui.widgets.WidgetsScreen
 import be.lumen.tv.ui.screensaver.InAppScreensaver
 import be.lumen.tv.ui.remap.RemapScreen
 import be.lumen.tv.ui.settings.QuickSettingsScreen
@@ -65,6 +67,8 @@ fun LumenTvApp(vm: MainViewModel) {
     val fieldPhoneText by vm.fieldPhoneText.collectAsState()
     val upload by vm.upload.collectAsState()
     val screensaver by vm.screensaver.collectAsState()
+    val widgetDetail by vm.widgetDetail.collectAsState()
+    val widgetsData by vm.widgets.collectAsState()
     val context = LocalContext.current
 
     // Apparence (v0.6) : couleurs, focus, surfaces et style d'icônes lus par tous les écrans.
@@ -80,7 +84,8 @@ fun LumenTvApp(vm: MainViewModel) {
 
     // Retour : ferme d'abord une fenêtre superposée, puis revient à l'accueil ; sur l'accueil, ne fait rien.
     val hasOverlay = pin != null || appMenu != null || learning != null || folderId != null ||
-        picker != null || rename != null || appearance != null || proposal != null || shared != null || field != null
+        picker != null || rename != null || appearance != null || proposal != null || shared != null || field != null ||
+        widgetDetail != null
     BackHandler(enabled = screen != Screen.Home || hasOverlay) { vm.back() }
 
     // Taille du contenu : on agrandit ou réduit toute l'interface en changeant la densité.
@@ -113,6 +118,7 @@ fun LumenTvApp(vm: MainViewModel) {
                 Screen.Phone -> PhoneScreen(vm, onBack = { vm.back() })
                 is Screen.Video -> VideoPlayerScreen(s.path, onDone = { vm.back() })
                 Screen.Appearance -> AppearanceScreen(vm, onBack = { vm.back() })
+                Screen.Widgets -> WidgetsScreen(vm, onBack = { vm.back() })
             }
 
             folderId?.let { id ->
@@ -149,6 +155,8 @@ fun LumenTvApp(vm: MainViewModel) {
             proposal?.let { p ->
                 ProposalDialog(p, settings, apps, onAccept = vm::acceptProposal, onRefuse = vm::refuseProposal)
             }
+
+            widgetDetail?.let { kind -> WidgetDetail(vm, kind, widgetsData, settings) }
 
             field?.let { request -> FieldDialog(vm, request, upload, fieldPhoneText) }
 

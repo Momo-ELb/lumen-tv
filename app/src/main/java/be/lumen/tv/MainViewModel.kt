@@ -23,6 +23,16 @@ import be.lumen.tv.data.IconPackRepository
 import be.lumen.tv.data.ImageColors
 import be.lumen.tv.data.WallpaperColorsRepository
 import be.lumen.tv.data.content.TvContentRepository
+import be.lumen.tv.data.widgets.WidgetsRepository
+import be.lumen.tv.model.GuestWifi
+import be.lumen.tv.model.NamedUrl
+import be.lumen.tv.model.WidgetSettings
+import be.lumen.tv.model.WidgetSource
+import be.lumen.tv.model.WidgetsState
+import be.lumen.tv.model.sources
+import be.lumen.tv.model.widgetKinds
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import be.lumen.tv.data.LocalFolder
 import be.lumen.tv.data.gallery.GalleryRepository
 import be.lumen.tv.data.gallery.ImmichAlbum
@@ -166,6 +176,7 @@ class MainViewModel @Inject constructor(
     private val gallery: GalleryRepository,
     private val pexelsRepo: PexelsRepository,
     private val photoServers: PhotoServerRepository,
+    private val widgetsRepo: WidgetsRepository,
 ) : AndroidViewModel(app) {
 
     private fun str(id: Int, vararg args: Any): String = getApplication<Application>().getString(id, *args)
@@ -298,6 +309,22 @@ class MainViewModel @Inject constructor(
     val serverBrowse: StateFlow<ServerBrowseState> = _serverBrowse
     private var serverJob: Job? = null
 
+    // ---- v0.8 : widgets ---------------------------------------------------------------------
+
+    private val _widgets = MutableStateFlow(WidgetsState())
+
+    /** Météo des villes, agenda, actualités, taux et cryptos des widgets. */
+    val widgets: StateFlow<WidgetsState> = _widgets
+    private var widgetsJob: Job? = null
+
+    private val _widgetDetail = MutableStateFlow<WidgetKind?>(null)
+
+    /** Widget ouvert en grand (titres, agenda, taux, QR du Wi-Fi). */
+    val widgetDetail: StateFlow<WidgetKind?> = _widgetDetail
+
+    /** Internet joignable, pour le widget Réseau. */
+    val internet: StateFlow<Boolean> = deviceStatus.internet
+
     private val _field = MutableStateFlow<FieldRequest?>(null)
     val field: StateFlow<FieldRequest?> = _field
 
@@ -325,6 +352,19 @@ class MainViewModel @Inject constructor(
                 } else {
                     null
                 }
+            }
+        }
+        // Widgets : relus quand leurs réglages ou les widgets de l'accueil changent, puis toutes les 30 minutes.
+        viewModelScope.launch {
+            settings.map { it.widgets to it.homeLayout.widgetKinds() }.distinctUntilChanged().collect {
+                delay(WIDGETS_DEBOUNCE_MS)
+                refreshWidgets(force = true)
+            }
+        }
+        viewModelScope.launch {
+            while (true) {
+                delay(WIDGETS_REFRESH_MS)
+                refreshWidgets(force = false)
             }
         }
         // Album tournant : relu quand sa source ou l'accès aux serveurs changent.
@@ -391,6 +431,10 @@ class MainViewModel @Inject constructor(
             closeField()
             return true
         }
+        if (_widgetDetail.value != null) {
+            closeWidget()
+            return true
+        }
         if (_proposal.value != null) {
             refuseProposal()
             return true
@@ -436,7 +480,7 @@ class MainViewModel @Inject constructor(
     val hasOverlay: Boolean
         get() = _pin.value != null || _appMenu.value != null || _learning.value != null || _folder.value != null ||
             _picker.value != null || _rename.value != null || _appearance.value != null ||
-            _proposal.value != null || _shared.value != null || _field.value != null
+            _proposal.value != null || _shared.value != null || _field.value != null || _widgetDetail.value != null
 
     /** Retour à l'accueil (bouton Home), en fermant les fenêtres superposées. */
     fun goHome() {
@@ -449,6 +493,7 @@ class MainViewModel @Inject constructor(
         _appearance.value = null
         _shared.value = null
         if (_field.value != null) closeField()
+        _widgetDetail.value = null
         if (_proposal.value != null) refuseProposal()
         _screensaver.value = false
         _screen.value = Screen.Home
@@ -649,7 +694,7 @@ class MainViewModel @Inject constructor(
 
     fun createWidgetsRow(): String {
         val id = newId("widgets")
-        updateLayout { it.addRow(HomeRow(id, RowKind.WIDGETS, items = WidgetKind.entries.map { k -> HomeItem.Widget(k) })) }
+        updateLayout { it.addRow(HomeRow(id, RowKind.WIDGETS, items = WidgetKind.DEFAULT_ROW.map { k -> HomeItem.Widget(k) })) }
         return id
     }
 
@@ -1632,6 +1677,133 @@ class MainViewModel @Inject constructor(
     fun chooseTvFolder(folder: LocalFolder) =
         setAlbum(settings.value.album.copy(source = AlbumSource.TV_FOLDER, folder = folder.id, folderLabel = folder.name))
 
+    // ---- Widgets v0.8 : données, réglages, fenêtre de détail ----------------------------------
+
+    /**
+     * Relit les sources des widgets présents sur l'accueil (ou toutes, écran Widgets ouvert). Sans [force], rien
+     * n'est relu avant 25 minutes. Chaque source échoue seule : les autres gardent leurs données.
+     */
+    fun refreshWidgets(force: Boolean = false) {
+        val s = settings.value
+        val kinds = s.homeLayout.widgetKinds()
+        val wanted = if (_screen.value == Screen.Widgets) WidgetSource.entries.toSet() else kinds.flatMap { it.sources() }.toSet()
+        if (wanted.isEmpty()) return
+        val now = System.currentTimeMillis()
+        if (!force && now - _widgets.value.updatedAt < WIDGETS_MIN_AGE_MS) return
+        widgetsJob?.cancel()
+        _widgets.value = _widgets.value.copy(loading = true)
+        widgetsJob = viewModelScope.launch {
+            val w = s.widgets
+            val failed: MutableSet<WidgetSource> = ConcurrentHashMap.newKeySet()
+            suspend fun <T> read(source: WidgetSource, block: suspend () -> T): T? =
+                if (source !in wanted) null else runCatching { block() }.onFailure { failed += source }.getOrNull()
+            coroutineScope {
+                val cities = async { read(WidgetSource.CITIES) { cityWeather(w.cities) } }
+                val events = async { read(WidgetSource.AGENDA) { widgetsRepo.agenda(w.calendars, LocalDate.now().atStartOfDay()) } }
+                val news = async { read(WidgetSource.NEWS) { widgetsRepo.news(w.feeds) } }
+                val rates = async { read(WidgetSource.RATES) { widgetsRepo.rates(w.currencies) } }
+                val cryptos = async { read(WidgetSource.CRYPTO) { widgetsRepo.cryptos(w.cryptos) } }
+                val old = _widgets.value
+                _widgets.value = WidgetsState(
+                    cities = cities.await() ?: old.cities.takeIf { WidgetSource.CITIES in failed }.orEmpty(),
+                    events = events.await() ?: old.events.takeIf { WidgetSource.AGENDA in failed }.orEmpty(),
+                    news = news.await() ?: old.news.takeIf { WidgetSource.NEWS in failed }.orEmpty(),
+                    rates = rates.await()?.second ?: old.rates.takeIf { WidgetSource.RATES in failed }.orEmpty(),
+                    ratesDate = rates.await()?.first ?: old.ratesDate,
+                    cryptos = cryptos.await() ?: old.cryptos.takeIf { WidgetSource.CRYPTO in failed }.orEmpty(),
+                    failed = failed.toSet(),
+                    loading = false,
+                    updatedAt = System.currentTimeMillis(),
+                )
+            }
+        }
+    }
+
+    /** Météo de chaque ville (une ville introuvable est sautée). */
+    private suspend fun cityWeather(cities: List<String>): List<Weather> = withContext(Dispatchers.IO) {
+        cities.filter { it.isNotBlank() }.mapNotNull { city ->
+            runCatching { weatherRepo.geocode(city)?.let { weatherRepo.current(it) } }.getOrNull()
+        }
+    }
+
+    /** Ouvre un article dans le navigateur de la TV, s'il y en a un. */
+    fun openLink(url: String) {
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { getApplication<Application>().startActivity(intent) }
+            .onFailure { toast(str(R.string.toast_no_browser)) }
+    }
+
+    fun openWidget(kind: WidgetKind) {
+        _widgetDetail.value = kind
+    }
+
+    fun closeWidget() {
+        _widgetDetail.value = null
+    }
+
+    private fun updateWidgets(block: (WidgetSettings) -> WidgetSettings) = update { it.copy(widgets = block(it.widgets)) }
+
+    fun editCity(index: Int) {
+        val cities = settings.value.widgets.cities
+        editField(str(R.string.widgets_city_n, index + 1), cities.getOrNull(index).orEmpty(), hint = str(R.string.widgets_city_hint)) { name ->
+            updateWidgets { w ->
+                val list = w.cities.toMutableList()
+                when {
+                    name.isBlank() && index < list.size -> list.removeAt(index)
+                    name.isBlank() -> Unit
+                    index < list.size -> list[index] = name
+                    else -> list += name
+                }
+                w.copy(cities = list.take(WidgetSettings.MAX_CITIES))
+            }
+        }
+    }
+
+    fun addCalendar() = editField(str(R.string.widgets_calendar_add), "", hint = str(R.string.widgets_calendar_hint)) { url ->
+        if (url.isNotBlank()) {
+            updateWidgets { w ->
+                if (w.calendars.any { it.url == url }) w else w.copy(calendars = (w.calendars + NamedUrl("", url)).take(WidgetSettings.MAX_CALENDARS))
+            }
+        }
+    }
+
+    fun removeCalendar(url: String) = updateWidgets { w -> w.copy(calendars = w.calendars.filterNot { it.url == url }) }
+
+    fun toggleFeed(feed: NamedUrl) = updateWidgets { w ->
+        when {
+            w.feeds.any { it.url == feed.url } -> w.copy(feeds = w.feeds.filterNot { it.url == feed.url })
+            w.feeds.size >= WidgetSettings.MAX_FEEDS -> w
+            else -> w.copy(feeds = w.feeds + feed)
+        }
+    }
+
+    fun addFeed() = editField(str(R.string.widgets_feed_add), "", hint = str(R.string.widgets_feed_hint)) { url ->
+        if (url.isBlank()) return@editField
+        if (settings.value.widgets.feeds.size >= WidgetSettings.MAX_FEEDS) {
+            toast(str(R.string.toast_feeds_full, WidgetSettings.MAX_FEEDS))
+            return@editField
+        }
+        toggleFeed(NamedUrl(WidgetsRepository.hostOf(url), url))
+    }
+
+    fun toggleCurrency(code: String) = updateWidgets { w ->
+        w.copy(currencies = if (code in w.currencies) w.currencies - code else w.currencies + code)
+    }
+
+    fun toggleCrypto(id: String) = updateWidgets { w ->
+        w.copy(cryptos = if (id in w.cryptos) w.cryptos - id else w.cryptos + id)
+    }
+
+    fun setWifi(wifi: GuestWifi) = updateWidgets { it.copy(wifi = wifi) }
+
+    fun editWifiSsid() = editField(str(R.string.wifi_ssid), settings.value.widgets.wifi.ssid) { ssid ->
+        setWifi(settings.value.widgets.wifi.copy(ssid = ssid))
+    }
+
+    fun editWifiPassword() = editField(str(R.string.wifi_password), settings.value.widgets.wifi.password, secret = true) { pass ->
+        setWifi(settings.value.widgets.wifi.copy(password = pass))
+    }
+
     // ---- Apparence, looks et scénarios (v0.6) ---------------------------------------------
 
     fun setAppearance(block: (Appearance) -> Appearance) = update { it.copy(appearance = block(it.appearance)) }
@@ -1703,6 +1875,9 @@ class MainViewModel @Inject constructor(
         const val WEATHER_REFRESH_MS = 30 * 60 * 1000L
         const val SERVER_SOCKET_TIMEOUT_MS = 30_000
         const val MINUTE_MS = 60_000L
+        const val WIDGETS_REFRESH_MS = 30 * 60 * 1000L
+        const val WIDGETS_MIN_AGE_MS = 25 * 60 * 1000L
+        const val WIDGETS_DEBOUNCE_MS = 600L
         const val PEXELS = "Pexels"
     }
 }

@@ -18,6 +18,7 @@ import be.lumen.tv.model.AppCustom
 import be.lumen.tv.model.ArtFrame
 import be.lumen.tv.model.PhotoServers
 import be.lumen.tv.model.ScreensaverSettings
+import be.lumen.tv.model.WidgetSettings
 import be.lumen.tv.model.Appearance
 import be.lumen.tv.model.SavedLook
 import be.lumen.tv.model.AppSettings
@@ -77,6 +78,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         val PHOTO_SERVERS = stringPreferencesKey("photo_servers")
         val ART = stringPreferencesKey("art_frame")
         val SCREENSAVER = stringPreferencesKey("screensaver")
+        val WIDGETS = stringPreferencesKey("widgets")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { fromPrefs(it) }
@@ -171,6 +173,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
             servers = PhotoServers.fromJson(p[K.PHOTO_SERVERS].json()),
             art = ArtFrame.fromJson(p[K.ART].json()),
             screensaver = ScreensaverSettings.fromJson(p[K.SCREENSAVER].json()),
+            widgets = WidgetSettings.fromJson(p[K.WIDGETS].json()),
         )
     }
 
@@ -222,6 +225,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext private val con
         p[K.PHOTO_SERVERS] = s.servers.toJson().toString()
         p[K.ART] = s.art.toJson().toString()
         p[K.SCREENSAVER] = s.screensaver.toJson().toString()
+        p[K.WIDGETS] = s.widgets.toJson().toString()
     }
 
     private fun String?.json(): JSONObject? = this?.let { runCatching { JSONObject(it) }.getOrNull() }

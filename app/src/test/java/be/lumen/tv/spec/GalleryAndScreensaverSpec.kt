@@ -92,6 +92,7 @@ class GalleryAndScreensaverSpec {
                 app, settings, InputsRepository(app), AppsRepository(app), wallpapers, Fixtures.weather,
                 DeviceStatusRepository(app), TvContentRepository(app), NowPlayingRepository(app), IconPackRepository(app),
                 WallpaperColorsRepository(app), FakeGallery.gallery(wallpapers, http), FakeGallery.pexels(http), FakeGallery.servers(http),
+                FakeGallery.widgets(http),
             )
         }
         waitFor { vm.apps.value.size == Fixtures.apps.size }

@@ -8,6 +8,9 @@ import be.lumen.tv.data.net.HttpClient
 import be.lumen.tv.data.net.HttpException
 import be.lumen.tv.data.net.HttpRequest
 import be.lumen.tv.data.net.HttpResponse
+import be.lumen.tv.data.widgets.WidgetsRepository
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.CopyOnWriteArrayList
@@ -105,13 +108,71 @@ object FakeGallery {
         return HttpResponse(207, """<?xml version="1.0"?><d:multistatus xmlns:d="DAV:">$xml</d:multistatus>""")
     }
 
-    /** Un seul faux réseau pour tout : Pexels, Immich et WebDAV. */
+    // ---- Widgets v0.8 ---------------------------------------------------------------------------
+
+    const val ICS_URL = "https://calendar.test/famille.ics"
+    const val RSS_URL = "https://news.test/rss.xml"
+    const val ATOM_URL = "https://news.test/atom.xml"
+
+    private val ICS_DAY = DateTimeFormatter.ofPattern("yyyyMMdd")
+
+    /** Agenda : un cours aujourd'hui à 17:30, une réunion répétée chaque jour, un anniversaire demain, un annulé. */
+    fun ics(today: LocalDate = LocalDate.now()): String {
+        val d0 = ICS_DAY.format(today)
+        val d1 = ICS_DAY.format(today.plusDays(1))
+        return listOf(
+            "BEGIN:VCALENDAR", "VERSION:2.0", "X-WR-CALNAME:Famille",
+            "BEGIN:VEVENT", "UID:cours", "DTSTART:${d0}T173000", "DTEND:${d0}T183000", "SUMMARY:Cours d'Elif B\\, groupe 1", "LOCATION:Mosqu", " ée", "END:VEVENT",
+            "BEGIN:VEVENT", "UID:daily", "DTSTART;TZID=Europe/Brussels:${d0}T080000", "DURATION:PT30M", "RRULE:FREQ=DAILY;COUNT=3", "SUMMARY:Garderie", "END:VEVENT",
+            "BEGIN:VEVENT", "UID:anniv", "DTSTART;VALUE=DATE:$d1", "SUMMARY:Anniversaire Yüsra", "END:VEVENT",
+            "BEGIN:VEVENT", "UID:annule", "DTSTART:${d0}T200000Z", "STATUS:CANCELLED", "SUMMARY:Annulé", "END:VEVENT",
+            "END:VCALENDAR",
+        ).joinToString("\r\n")
+    }
+
+    val RSS = """<?xml version="1.0" encoding="UTF-8"?>
+        <rss version="2.0"><channel><title>Info du test</title><link>https://news.test</link>
+          <image><title>Logo</title></image>
+          <item><title>Premier titre &amp; suite</title><link>https://news.test/1</link>
+            <description><![CDATA[<p>Résumé <b>gras</b></p>]]></description><pubDate>Mon, 28 Dec 2026 10:00:00 GMT</pubDate></item>
+          <item><title>Deuxième titre</title><link>https://news.test/2</link><pubDate>Mon, 28 Dec 2026 09:00:00 +0100</pubDate></item>
+          <item><title></title><link>https://news.test/vide</link></item>
+        </channel></rss>"""
+
+    val ATOM = """<?xml version="1.0" encoding="utf-8"?>
+        <feed xmlns="http://www.w3.org/2005/Atom"><title>Atom du test</title>
+          <entry><title>Titre Atom</title><link rel="alternate" href="https://news.test/a1"/>
+            <updated>2026-12-28T11:30:00Z</updated><summary>Court résumé</summary></entry>
+        </feed>"""
+
+    val ECB = """<?xml version="1.0" encoding="UTF-8"?>
+        <gesmes:Envelope xmlns:gesmes="http://www.gesmes.org/xml/2002-08-01" xmlns="http://www.ecb.int/vocabulary/2002-08-01/eurofxref">
+          <gesmes:subject>Reference rates</gesmes:subject>
+          <Cube><Cube time="2026-12-24"><Cube currency="USD" rate="1.1750"/><Cube currency="JPY" rate="184.09"/>
+            <Cube currency="GBP" rate="0.87260"/><Cube currency="CHF" rate="0.9314"/><Cube currency="TRY" rate="50.4838"/></Cube></Cube>
+        </gesmes:Envelope>"""
+
+    val COINGECKO = """{"bitcoin":{"eur":91240.5,"eur_24h_change":1.8},"ethereum":{"eur":3120.2,"eur_24h_change":-2.4}}"""
+
+    fun widgetRoutes(request: HttpRequest): HttpResponse? = when {
+        request.url == ICS_URL -> HttpResponse(200, ics())
+        request.url == RSS_URL -> HttpResponse(200, RSS)
+        request.url == ATOM_URL -> HttpResponse(200, ATOM)
+        request.url == WidgetsRepository.ECB_URL -> HttpResponse(200, ECB)
+        request.url.startsWith(WidgetsRepository.COINGECKO_URL) -> HttpResponse(200, COINGECKO)
+        request.url.startsWith("https://news.test/") -> HttpResponse(500, "")
+        else -> null
+    }
+
+    /** Un seul faux réseau pour tout : Pexels, Immich, WebDAV et les sources des widgets. */
     fun allRoutes(request: HttpRequest): HttpResponse = when {
         request.url.startsWith(PexelsRepository.BASE_URL) -> pexelsRoutes(request)
         request.url.startsWith(IMMICH_URL) -> immichRoutes(request)
         request.url.startsWith(DAV_URL) -> davRoutes(request)
-        else -> throw IOException("offline: ${request.url}")
+        else -> widgetRoutes(request) ?: throw IOException("offline: ${request.url}")
     }
+
+    fun widgets(http: HttpClient = http()) = WidgetsRepository(http)
 
     fun http() = FakeHttp(::allRoutes)
     fun pexels(http: HttpClient = http()) = PexelsRepository(http)

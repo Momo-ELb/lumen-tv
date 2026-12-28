@@ -48,4 +48,8 @@ object TestTags {
     const val IDLE_CLOCK = "idle_clock"
     const val FIELD_DIALOG = "field_dialog"
     const val PEXELS_GRID = "pexels_grid"
+
+    // v0.8 : widgets
+    const val WIDGET_DETAIL = "widget_detail"
+    const val WIDGETS_SCREEN = "widgets_screen"
 }

@@ -27,20 +27,28 @@ class DeviceStatusRepository @Inject constructor(@ApplicationContext private val
     private val _network = MutableStateFlow(NetworkKind.NONE)
     val network: StateFlow<NetworkKind> = _network
 
+    /** Internet joignable (réseau validé par Android), pour le widget Réseau. */
+    private val _internet = MutableStateFlow(false)
+    val internet: StateFlow<Boolean> = _internet
+
     private val callback = object : ConnectivityManager.NetworkCallback() {
         override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
             _network.value = kindOf(caps)
+            _internet.value = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
         }
 
         override fun onLost(network: Network) {
             _network.value = NetworkKind.NONE
+            _internet.value = false
         }
     }
 
     init {
         connectivity?.let { cm ->
             runCatching { cm.registerDefaultNetworkCallback(callback) }
-            _network.value = cm.activeNetwork?.let(cm::getNetworkCapabilities)?.let(::kindOf) ?: NetworkKind.NONE
+            val caps = cm.activeNetwork?.let(cm::getNetworkCapabilities)
+            _network.value = caps?.let(::kindOf) ?: NetworkKind.NONE
+            _internet.value = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
         }
     }
 

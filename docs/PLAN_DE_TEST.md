@@ -269,6 +269,19 @@ connecté) et y lancer une vidéo quelques secondes.
 | B14.14 | Horloge au repos + Protection OLED, attendre 2 min | Grande horloge sur l'accueil atténué, avec pixel shift |
 | B14.15 | Paramètres Android → Écran de veille → Lumen TV, puis « Démarrer maintenant » | Même veille que dans Lumen (source, cadre, horloge, météo) |
 
+### B15 — Widgets (v0.8)
+
+| ID | Étapes | Attendu |
+|---|---|---|
+| B15.1 | Modifier l'accueil → rangée Widgets → cocher les 7 nouveaux widgets | Cartes Météo 3 villes, Agenda, Actualités, Marchés, Réseau, Note, Wi-Fi invités sur l'accueil |
+| B15.2 | Réglages des widgets → Ville 1 à 3 (Bruxelles, Istanbul, Tétouan) | Température et temps de chaque ville ; OK sur la carte = détail |
+| B15.3 | Ajouter un agenda : adresse secrète iCal de Google Agenda, tapée depuis le téléphone | Prochains événements (aujourd'hui, demain, jour de la semaine) ; détail sur 7 jours ; événement répété et événement d'une journée corrects |
+| B15.4 | Flux : RTBF Info, VRT NWS, BBC World + un flux perso (Hürriyet, TRT…) | Titres les plus récents d'abord, un nouveau titre toutes les 8 s ; détail avec résumés ; OK ouvre l'article s'il y a un navigateur, sinon message |
+| B15.5 | Devises USD, GBP, TRY + Bitcoin, Ethereum | Taux de la BCE du dernier jour ouvrable, prix en € et variation 24 h colorée |
+| B15.6 | Wi-Fi invités (nom, mot de passe, WPA) puis scanner le QR avec un téléphone | Le téléphone propose de rejoindre le réseau |
+| B15.7 | Débrancher Internet (garder le réseau local), Actualiser | Widgets « Injoignable » ou anciennes données gardées ; widget Réseau « Pas d'Internet » |
+| B15.8 | Note envoyée depuis le téléphone | Widget Note avec le texte et l'auteur ; OK ouvre « Depuis mon téléphone » |
+
 ---
 
 ## 4. Phase C — Sony AG9 (avec Mohamed)
@@ -300,6 +313,7 @@ adb shell dumpsys tv_input | grep -iE "TvInputInfo|hdmi|parent"   # référence 
 | C17 | Fond vidéo Pexels 1080p et vidéo du téléphone sur la AG9 | Lecture fluide, pas de son, pause quand une app ou une entrée HDMI est ouverte ; `dumpsys meminfo` < 250 Mo |
 | C18 | Album Immich / WebDAV du NAS de la maison sur la AG9 | Photos chargées en moins de 3 s ; noter l'adresse qui marche (réseau local ou HTTPS) |
 | C19 | Écran de veille Android → Lumen TV sur la AG9 (Paramètres → Écran de veille) | Veille Lumen avec la météo animée ; noter si Sony propose bien les écrans de veille tiers |
+| C20 | Widgets sur la AG9 : agenda Google, 6 flux, marchés, Wi-Fi invités | Accueil fluide avec tous les widgets ; QR scanné par un vrai téléphone ; noter le navigateur disponible (ou aucun) |
 
 ---
 
@@ -342,7 +356,8 @@ adb shell dumpsys tv_input | grep -iE "TvInputInfo|hdmi|parent"   # référence 
 | B12.1 … B12.12 | | | | |
 | B13.1 … B13.9 | | | | |
 | B14.1 … B14.15 | | | | |
-| C1 … C19 | — | — | | |
+| B15.1 … B15.8 | | | | |
+| C1 … C20 | — | — | | |
 
 Conclusion attendue en fin de fichier : liste des bugs corrigés, limites constatées (touches Sony non capturables…),
 version publiée.

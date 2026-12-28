@@ -61,6 +61,7 @@ import be.lumen.tv.ui.Screen
 import be.lumen.tv.ui.TestTags
 import be.lumen.tv.ui.components.IdleOverlay
 import be.lumen.tv.ui.components.WallpaperBackdrop
+import be.lumen.tv.data.upload.PhoneServer
 import be.lumen.tv.ui.components.RoundIconButton
 import be.lumen.tv.ui.theme.LumenColors
 import be.lumen.tv.util.rememberClock
@@ -80,6 +81,9 @@ fun HomeScreen(vm: MainViewModel) {
     val resting by vm.resting.collectAsState()
     val weather by vm.weather.collectAsState()
     val network by vm.network.collectAsState()
+    val widgets by vm.widgets.collectAsState()
+    val internet by vm.internet.collectAsState()
+    val localIp = remember(network) { PhoneServer.localIpv4() }
     val content by vm.content.collectAsState()
     val nowPlaying by vm.nowPlaying.collectAsState()
     val clock = rememberClock()
@@ -245,10 +249,18 @@ fun HomeScreen(vm: MainViewModel) {
                                     lastApp = last,
                                     lastAppName = last?.displayName(settings.custom(last.packageName)).orEmpty(),
                                     stats = vm::systemStats,
+                                    widgets = widgets,
+                                    settings = settings.widgets,
+                                    network = network,
+                                    ip = localIp,
+                                    internet = internet,
+                                    note = note,
                                 ),
                                 showAdd = !kids,
                                 onLastApp = vm::launchApp,
                                 onEdit = { vm.navigate(Screen.EditHome) },
+                                onOpen = vm::openWidget,
+                                onNote = { vm.navigate(Screen.Phone) },
                             )
                         }
                     }

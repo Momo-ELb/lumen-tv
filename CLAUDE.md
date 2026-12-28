@@ -60,6 +60,11 @@ app/src/main/java/be/lumen/tv/
   ui/components/Wallpaper  WallpaperBackdrop (image, vidéo ExoPlayer, diaporama), ArtFramed (mode Art)
   ui/screensaver/          ScreensaverContent, WeatherAnimation, InAppScreensaver (veille de Lumen)
   ui/overlays/FieldDialog  saisie d'un champ (télécommande ou téléphone)
+  model/Widgets.kt         WidgetSettings (villes, agendas, flux, devises, cryptos, GuestWifi), WidgetsState,
+                           CalendarEvent, NewsItem, FxRate, CryptoPrice
+  data/widgets/            WidgetsRepository (agendas, flux, BCE, CoinGecko), IcsParser, FeedParser
+  ui/home/WidgetCards      widgets v0.8 de la rangée ; ui/overlays/WidgetDetail (widget en grand)
+  ui/widgets/WidgetsScreen réglages des widgets
   ui/home/                 HomeScreen (capsule + rangées), HomeRows (Sources, apps, widgets), Dock, Tiles,
                            ContentRows (Reprendre, rangée d'app, mini-lecteur, note, demande de permission)
   ui/search/               SearchScreen (apps, entrées, réglages de Lumen, contenus ; saisie depuis le téléphone)
@@ -106,6 +111,7 @@ leurs boutons** essayé depuis le même état de départ (`LumenScreenDriver.pre
 
 Outils de test (`src/test/.../support`) : `Fixtures` (10 apps fictives dans le PackageManager, accueil complet, PNG,
 météo et images hors-ligne via `coil-test`), `LumenAppTest` (base Robolectric + Hilt, `@BindValue` de la météo),
+`FakeGallery` / `FakeHttp` / `FakeNetModule` (réseau factice : Pexels, Immich, WebDAV, ICS, RSS, Atom, BCE, CoinGecko),
 `LumenScreenDriver`, `ownedViewModel` (ViewModel créé à la main mais nettoyé en fin de test), `RealTime`, `HangDump`
 (pile des threads d'un test bloqué, affichée par la CI). Pièges déjà rencontrés :
 - sous Robolectric, `Thread.sleep` et `System.currentTimeMillis` suivent l'horloge simulée : attendre avec `RealTime` ;
@@ -352,15 +358,34 @@ ci-dessous regroupent les features retenues.
   horloge, météo animée dessinée (pluie, neige, orage, brouillard, nuages, soleil selon le code WMO), pixel shift.
   Même contenu dans le DreamService (Compose, `LumenDreamService` fournit Lifecycle et SavedStateRegistry) et dans
   la veille de Lumen : Aperçu, ou démarrage après 5 à 30 min sans toucher la télécommande sur l'accueil ; la
-  première touche la ferme sans agir (`MainActivity.dispatchKeyEvent`). Horloge au repos : grande heure sur
-  l'accueil atténué par la protection OLED.
+  première touche la ferme au relâchement sans agir (`onPreviewKeyEvent` à la racine de `LumenTvApp`, et
+  `MainActivity.onKeyDown/onKeyUp` si rien n'a le focus ; `ComponentActivity.dispatchKeyEvent` est une API
+  restreinte). Horloge au repos : grande heure sur l'accueil atténué par la protection OLED.
 - Conditions Pexels : lien visible vers Pexels et crédit du photographe (faits) ; « ne pas reproduire la fonction
   principale de Pexels, comme une app de fonds d'écran » : usage personnel dans un launcher, **à valider avec Pexels
   avant une publication sur Google Play**.
 
-### v0.8 — widgets
-- Widgets de base (horloge, météo 3 villes, système, réseau, dernière app), agenda ICS, actualités RSS / Atom
-  (6 flux), marchés (taux BCE, crypto), note depuis le téléphone, QR Wi-Fi invités
+### v0.8 (livrée) — widgets
+- Maquettes : canvas Claude Design, ligne « v0.8 — widgets » (rangée de widgets, réglages des widgets).
+- 11 widgets (`WidgetKind`) : Horloge, Météo, Système, Dernière app (v0.4) + Météo 3 villes, Agenda, Actualités,
+  Marchés, Réseau (Wi-Fi / Ethernet, IP, Internet joignable), Note (celle du téléphone ; OK = « Depuis mon
+  téléphone »), Wi-Fi invités (QR « WIFI: »). Une nouvelle rangée de widgets n'a que les 4 de base
+  (`WidgetKind.DEFAULT_ROW`) ; les autres s'ajoutent dans Modifier l'accueil.
+- OK sur Météo 3 villes, Agenda, Actualités, Marchés ou Wi-Fi invités : fenêtre de détail (`WidgetDetail`) avec
+  tous les titres (OK ouvre l'article si la TV a un navigateur), l'agenda des 7 jours, tous les taux, le QR en grand.
+- Écran Widgets (`Screen.Widgets` : Réglages rapides, Modifier l'accueil, recherche) : 3 villes, 3 agendas ICS
+  (https:// ou webcal://), 6 flux (6 suggestions : RTBF Info, VRT NWS, L'Echo, BBC World, The Guardian,
+  Al Jazeera, ou n'importe quel flux RSS / Atom), devises (15 de la BCE), cryptos (5), Wi-Fi invités (nom, mot de
+  passe, WPA / WEP / ouvert, masqué). Saisie à la télécommande ou depuis le téléphone (`FieldDialog`).
+  Réglages dans `AppSettings.widgets` (clé `widgets`).
+- Données (`data/widgets/WidgetsRepository`, `WidgetsState`) : `IcsParser` (dates UTC / TZID / jour entier, lignes
+  repliées, RRULE DAILY / WEEKLY + BYDAY / MONTHLY / YEARLY, INTERVAL, COUNT, UNTIL, EXDATE, RECURRENCE-ID,
+  annulés ignorés), `FeedParser` (RSS 2.0, RSS 1.0, Atom ; résumé sans HTML), taux du jour de la BCE
+  (`eurofxref-daily.xml`), prix en euros de CoinGecko (API publique sans clé). Lues au démarrage, quand les réglages
+  ou les widgets de l'accueil changent, puis toutes les 30 min, seulement pour les widgets présents. Une source en
+  panne garde ses dernières données et le widget l'indique.
+- Réseau des dépôts par `data/net/NetModule` (Hilt) : dans les tests Hilt, `support/FakeNetModule` le remplace par le
+  faux réseau de `FakeGallery` (aucun test ne sort sur Internet).
 
 ### v0.9 — maison, appareils, famille
 - Pilotage HDMI-CEC (allumer / mettre en veille ; `HdmiControlManager` est réservé au système : à tester)

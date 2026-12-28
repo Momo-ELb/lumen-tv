@@ -3,7 +3,6 @@ package be.lumen.tv.data.gallery
 import be.lumen.tv.data.net.HttpClient
 import be.lumen.tv.data.net.HttpException
 import be.lumen.tv.data.net.HttpRequest
-import be.lumen.tv.data.net.OkHttpTransport
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -49,9 +48,9 @@ class PexelsException(val error: PexelsError, cause: Throwable? = null) : Except
  * Règles de Pexels : lien visible vers Pexels et crédit du photographe à chaque image.
  */
 @Singleton
-class PexelsRepository internal constructor(private val http: HttpClient, private val baseUrl: String = BASE_URL) {
+class PexelsRepository @Inject constructor(private val http: HttpClient) {
 
-    @Inject constructor(transport: OkHttpTransport) : this(transport as HttpClient)
+    private val baseUrl = BASE_URL
 
     suspend fun photos(key: String, query: String, color: String? = null, page: Int = 1): PexelsPage<PexelsPhoto> =
         withContext(Dispatchers.IO) {

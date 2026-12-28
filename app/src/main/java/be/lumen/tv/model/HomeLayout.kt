@@ -7,7 +7,18 @@ import org.json.JSONObject
 enum class RowArrangement { LINE, GRID, SPOTLIGHT, FEATURED }
 
 /** Widgets disponibles dans une rangée de widgets. */
-enum class WidgetKind { CLOCK, WEATHER, SYSTEM, LAST_APP }
+/**
+ * Widgets d'une rangée. v0.4 : horloge, météo, système, dernière app ; v0.8 : météo de 3 villes, agenda ICS,
+ * actualités RSS / Atom, marchés (BCE, crypto), réseau, note du téléphone, QR du Wi-Fi invités.
+ */
+enum class WidgetKind {
+    CLOCK, WEATHER, SYSTEM, LAST_APP, CITIES, AGENDA, NEWS, MARKETS, NETWORK, NOTE, WIFI_QR;
+
+    companion object {
+        /** Widgets d'une nouvelle rangée de widgets. */
+        val DEFAULT_ROW = listOf(CLOCK, WEATHER, SYSTEM, LAST_APP)
+    }
+}
 
 /**
  * Ce que contient une rangée. CONTINUE = « Reprendre » (Watch Next de toutes les apps),

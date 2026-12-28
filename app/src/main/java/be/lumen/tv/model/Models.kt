@@ -327,6 +327,8 @@ data class AppSettings(
     val servers: PhotoServers = PhotoServers(),
     val art: ArtFrame = ArtFrame(),
     val screensaver: ScreensaverSettings = ScreensaverSettings(),
+    /** v0.8 : villes, agendas, flux, devises, cryptos et Wi-Fi invités des widgets. */
+    val widgets: WidgetSettings = WidgetSettings(),
 ) {
     /** Apps autorisées en mode enfants : celles placées sur l'accueil hors rangées masquées pour les enfants. */
     val kidsAllowedApps: Set<String> get() = homeLayout.allPackages(includeKidsHidden = false)

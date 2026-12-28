@@ -87,6 +87,13 @@ private val WidgetLabels = mapOf(
     WidgetKind.WEATHER to R.string.widget_weather,
     WidgetKind.SYSTEM to R.string.widget_system,
     WidgetKind.LAST_APP to R.string.widget_last_app,
+    WidgetKind.CITIES to R.string.widget_cities,
+    WidgetKind.AGENDA to R.string.widget_agenda,
+    WidgetKind.NEWS to R.string.widget_news,
+    WidgetKind.MARKETS to R.string.widget_markets,
+    WidgetKind.NETWORK to R.string.widget_network,
+    WidgetKind.NOTE to R.string.widget_note,
+    WidgetKind.WIFI_QR to R.string.widget_wifi,
 )
 
 /** « Modifier l'accueil » : rangées (ordre, disposition, apps, widgets), Dock, taille du contenu, capsule. */
@@ -314,6 +321,7 @@ private fun WidgetsRowPanel(row: HomeRow, vm: MainViewModel) {
         }
         ToggleRow(stringResource(R.string.edit_hide_in_kids), null, row.hideInKids, onToggle = { vm.setRowHiddenInKids(row.id, it) })
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PillButton(stringResource(R.string.widgets_open), onClick = { vm.navigate(Screen.Widgets) }, primary = true)
             PillButton(stringResource(R.string.menu_rename), onClick = { vm.renameRow(row.id) })
             PillButton(stringResource(R.string.edit_delete_row), onClick = { vm.deleteRow(row.id) })
         }

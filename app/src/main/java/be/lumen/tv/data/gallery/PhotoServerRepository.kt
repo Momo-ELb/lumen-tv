@@ -3,7 +3,6 @@ package be.lumen.tv.data.gallery
 import android.util.Base64
 import be.lumen.tv.data.net.HttpClient
 import be.lumen.tv.data.net.HttpRequest
-import be.lumen.tv.data.net.OkHttpTransport
 import be.lumen.tv.model.GalleryImage
 import be.lumen.tv.model.ImmichConfig
 import be.lumen.tv.model.WebDavConfig
@@ -40,9 +39,7 @@ class ServerException(val error: ServerError, cause: Throwable? = null) : Except
  * les images avec les mêmes en-têtes ([GalleryImage.headers]) et les garde en cache.
  */
 @Singleton
-class PhotoServerRepository internal constructor(private val http: HttpClient) {
-
-    @Inject constructor(transport: OkHttpTransport) : this(transport as HttpClient)
+class PhotoServerRepository @Inject constructor(private val http: HttpClient) {
 
     // ---- Immich -------------------------------------------------------------------------------
 

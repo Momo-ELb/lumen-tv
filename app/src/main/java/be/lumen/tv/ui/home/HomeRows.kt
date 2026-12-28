@@ -34,7 +34,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 import be.lumen.tv.R
+import be.lumen.tv.data.NetworkKind
 import be.lumen.tv.data.SystemStats
+import be.lumen.tv.model.HomeNote
+import be.lumen.tv.model.WidgetSettings
+import be.lumen.tv.model.WidgetsState
 import be.lumen.tv.model.AppCustom
 import be.lumen.tv.model.AppFolder
 import be.lumen.tv.model.HdmiInput
@@ -195,6 +199,13 @@ class WidgetData(
     val lastApp: TvApp?,
     val lastAppName: String,
     val stats: () -> SystemStats,
+    // v0.8
+    val widgets: WidgetsState = WidgetsState(),
+    val settings: WidgetSettings = WidgetSettings(),
+    val network: NetworkKind = NetworkKind.NONE,
+    val ip: String? = null,
+    val internet: Boolean = false,
+    val note: HomeNote? = null,
 )
 
 @Composable
@@ -204,6 +215,8 @@ fun WidgetsRow(
     showAdd: Boolean,
     onLastApp: (TvApp) -> Unit,
     onEdit: () -> Unit,
+    onOpen: (WidgetKind) -> Unit = {},
+    onNote: () -> Unit = {},
 ) {
     val kinds = row.items.mapNotNull { (it as? HomeItem.Widget)?.kind }
     if (kinds.isEmpty() && !showAdd) return
@@ -264,6 +277,7 @@ fun WidgetsRow(
                             }
                         }
                     }
+                    else -> MoreWidget(kind, data, onOpen = { onOpen(kind) }, onNote = onNote, onEdit = onEdit)
                 }
             }
             if (showAdd) {
@@ -274,20 +288,23 @@ fun WidgetsRow(
 }
 
 @Composable
-private fun WidgetCard(
+internal fun WidgetCard(
     title: String,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
+    width: Dp = 160.dp,
+    container: Color = LumenColors.surface(0.8f),
+    titleColor: Color = LumenColors.Light,
     content: @Composable () -> Unit,
 ) {
     FocusSurface(
         onClick = onClick,
         onLongClick = onLongClick,
         modifier = Modifier
-            .width(160.dp)
+            .width(width)
             .height(65.dp),
         shape = RoundedCornerShape(9.dp),
-        container = LumenColors.surface(0.8f),
+        container = container,
         scale = 1.04f,
         borderInset = 2.dp,
     ) {
@@ -297,7 +314,7 @@ private fun WidgetCard(
                 .padding(horizontal = 11.dp, vertical = 7.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
         ) {
-            Text(title, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, color = LumenColors.Light)
+            Text(title, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, color = titleColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
             content()
         }
     }

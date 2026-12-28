@@ -17,6 +17,9 @@ sealed class Screen {
     /** Apparence : thème, focus, police, surfaces, icônes, looks et scénarios (v0.6). */
     object Appearance : Screen()
 
+    /** Réglages des widgets : villes, agendas, flux, devises, cryptos, Wi-Fi invités (v0.8). */
+    object Widgets : Screen()
+
     /** Lecture plein écran d'une vidéo reçue ou partagée. */
     data class Video(val path: String) : Screen()
 }
