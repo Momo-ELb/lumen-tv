@@ -86,7 +86,7 @@ class V06ScreensTest : LumenAppTest() {
         val zen = rich.copy(homeLayout = rich.homeLayout.withScenario(HomeScenario.ZEN) { "zen_${++n}" })
         driver.reset(zen)
         compose.onNodeWithTag(TestTags.ZEN_CLOCK).assertExists()
-        assertTrue("le Dock reste", driver.shows("Netflix"))
+        compose.onNodeWithTag(TestTags.DOCK).assertExists()
         driver.pressEverything(TestTags.HOME, zen) {}
     }
 

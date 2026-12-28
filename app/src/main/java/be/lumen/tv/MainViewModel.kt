@@ -483,13 +483,18 @@ class MainViewModel @Inject constructor(
 
     fun refreshApps() {
         viewModelScope.launch(Dispatchers.IO) {
-            val s = settings.value
-            val packName = s.appearance.iconPack
-            if (packName != iconPackName) {
-                iconPack = iconPacks.load(packName)
-                iconPackName = packName
-            }
-            _apps.value = iconPacks.apply(iconPack, appsRepo.load(s.showNonLeanback))
+            // Le PackageManager peut échouer pendant une mise à jour d'app ou à l'arrêt de Lumen : on garde
+            // alors la liste précédente plutôt que de laisser l'exception remonter.
+            val loaded = runCatching {
+                val s = settings.value
+                val packName = s.appearance.iconPack
+                if (packName != iconPackName) {
+                    iconPack = iconPacks.load(packName)
+                    iconPackName = packName
+                }
+                iconPacks.apply(iconPack, appsRepo.load(s.showNonLeanback))
+            }.onFailure { Log.w(TAG, "Liste des apps illisible", it) }.getOrNull() ?: return@launch
+            _apps.value = loaded
         }
     }
 
@@ -1373,6 +1378,7 @@ class MainViewModel @Inject constructor(
     }
 
     private companion object {
+        const val TAG = "MainViewModel"
         const val MAX_QUERY = 100
         const val CONTENT_DEBOUNCE_MS = 800L
         const val NOTE_CHECK_MS = 30_000L
