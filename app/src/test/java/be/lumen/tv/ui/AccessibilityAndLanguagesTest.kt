@@ -44,8 +44,12 @@ class AccessibilityAndLanguagesTest : LumenAppTest() {
         return compose.onAllNodes(hasClickAction() and hasAnyAncestor(hasTestTag(tag))).fetchSemanticsNodes().filter { node ->
             val text = node.config.getOrNull(SemanticsProperties.Text)?.joinToString { it.text }.orEmpty()
             val description = node.config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString().orEmpty()
-            (text + description).isBlank()
-        }.map { "$tag @ ${it.boundsInRoot}" }
+            val editable = node.config.getOrNull(SemanticsProperties.EditableText)?.text.orEmpty()
+            (text + description + editable).isBlank()
+        }.map { node ->
+            val inside = node.children.flatMap { child -> child.config.map { "${it.key.name}=${it.value}" } }
+            "$tag @ ${node.boundsInRoot} ${node.config.map { "${it.key.name}=${it.value}" }} $inside"
+        }
     }
 
     private fun screen(target: Screen, tag: String): List<String> {

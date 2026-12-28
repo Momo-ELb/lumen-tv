@@ -41,6 +41,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -357,15 +359,16 @@ private fun DeviceChip(type: DeviceType, selected: Boolean, onClick: () -> Unit)
 /** Champ « Nom affiché » (clavier à l'écran de la TV). */
 @Composable
 private fun NameField(value: String, placeholder: String, onValueChange: (String) -> Unit) {
+    val label = stringResource(R.string.assign_display_name)
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(R.string.assign_display_name), fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = LumenColors.Muted, modifier = Modifier.width(80.dp))
+        Text(label, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = LumenColors.Muted, modifier = Modifier.width(80.dp))
         BasicTextField(
             value = value,
             onValueChange = onValueChange,
             singleLine = true,
             textStyle = TextStyle(color = Color.White, fontSize = 11.sp),
             cursorBrush = SolidColor(Color.White),
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).semantics { contentDescription = label },
             decorationBox = { inner ->
                 Box(
                     Modifier

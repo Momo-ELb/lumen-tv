@@ -30,6 +30,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -149,7 +151,8 @@ fun RoundIconButton(
 ) {
     FocusSurface(
         onClick = onClick,
-        modifier = modifier.size(size),
+        // Nom lu par TalkBack : l'icône seule n'en a pas.
+        modifier = modifier.size(size).semantics { this.contentDescription = contentDescription },
         shape = CircleShape,
         container = LumenColors.surface(0.85f),
         scale = 1.1f,
