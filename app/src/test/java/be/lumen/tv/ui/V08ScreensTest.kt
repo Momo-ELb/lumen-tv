@@ -95,7 +95,7 @@ class V08ScreensTest : LumenAppTest() {
 
     @Test
     fun widgets_vides_ou_sans_reseau() {
-        driver.reset(rich.copy(homeLayout = widgetRows, widgets = WidgetSettings(currencies = emptyList(), cryptos = emptyList())))
+        driver.reset(rich.copy(homeLayout = widgetRows, homeNote = null, widgets = WidgetSettings(currencies = emptyList(), cryptos = emptyList())))
         compose.onNodeWithTag(TestTags.HOME).assertExists()
         assertTrue(driver.shows(driver.string(R.string.widget_cities_none)))
         assertTrue(driver.shows(driver.string(R.string.widget_agenda_none)))
