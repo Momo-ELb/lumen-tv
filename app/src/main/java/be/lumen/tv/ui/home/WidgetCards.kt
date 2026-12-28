@@ -14,6 +14,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -172,7 +173,7 @@ internal fun eventLine(e: CalendarEvent, today: LocalDate = LocalDate.now()): St
     val day = when (e.start.toLocalDate()) {
         today -> stringResource(R.string.widget_today)
         today.plusDays(1) -> stringResource(R.string.widget_tomorrow)
-        else -> DateTimeFormatter.ofPattern("EEE d", Locale.getDefault()).format(e.start)
+        else -> DateTimeFormatter.ofPattern("EEE d", LocalConfiguration.current.locales[0]).format(e.start)
     }
     val time = if (e.allDay) stringResource(R.string.widget_all_day) else TIME.format(e.start)
     return "$day $time · ${e.title}"
@@ -186,7 +187,7 @@ internal fun agoText(item: NewsItem, now: Long = System.currentTimeMillis()): St
     return when {
         minutes < 60 -> stringResource(R.string.widget_minutes_ago, minutes.toInt())
         minutes < 48 * 60 -> stringResource(R.string.widget_hours_ago, (minutes / 60).toInt())
-        else -> DateTimeFormatter.ofPattern("d MMM", Locale.getDefault()).format(java.time.Instant.ofEpochMilli(published).atZone(java.time.ZoneId.systemDefault()))
+        else -> DateTimeFormatter.ofPattern("d MMM", LocalConfiguration.current.locales[0]).format(java.time.Instant.ofEpochMilli(published).atZone(java.time.ZoneId.systemDefault()))
     }
 }
 
